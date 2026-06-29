@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>批次新增預覽 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.5;
+        }
+
+        main {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 1120px;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            border-bottom: 1px solid var(--line);
+            padding: 8px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f0f2f5;
+        }
+
+        input, select, textarea, button {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            font: inherit;
+        }
+
+        input[type="checkbox"] {
+            width: auto;
+        }
+
+        textarea {
+            min-height: 72px;
+            resize: vertical;
+        }
+
+        button {
+            margin-top: 16px;
+            border-color: var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+
+    <section class="panel">
+        <h1>批次新增預覽</h1>
+        <p class="muted">請確認每列資料。查不到的單字預設不勾選，你可以補資料後勾選加入。</p>
+
+        {% if not rows %}
+            <p>沒有可預覽的單字。</p>
+        {% else %}
+            <form method="post" action="/web/batch-add-confirm">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>加入</th>
+                            <th>單字</th>
+                            <th>詞性</th>
+                            <th>中文意思</th>
+                            <th>音標</th>
+                            <th>來源</th>
+                            <th>熟悉度</th>
+                            <th>章節</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for row in rows %}
+                            <tr>
+                                <td>
+                                    <input type="checkbox" name="include_row" value="{{ loop.index0 }}" {% if row.include %}checked{% endif %}>
+                                </td>
+                                <td>
+                                    <input type="text" name="word" value="{{ row.word or '' }}" required>
+                                </td>
+                                <td>
+                                    <input type="text" name="part_of_speech" value="{{ row.part_of_speech or '' }}">
+                                </td>
+                                <td>
+                                    <input type="text" name="chinese_meaning" value="{{ row.chinese_meaning or '' }}">
+                                </td>
+                                <td>
+                                    <input type="text" name="phonetic" value="{{ row.phonetic or '' }}">
+                                </td>
+                                <td>
+                                    <input type="text" name="source_url" value="{{ row.source_url or '' }}">
+                                </td>
+                                <td>
+                                    <input type="number" name="familiarity" value="{{ row.familiarity }}" min="0" max="5">
+                                </td>
+                                <td>
+                                    <select name="chapter_id" required>
+                                        {% for chapter_option in chapters %}
+                                            <option value="{{ chapter_option.id }}" {% if chapter_option.id == row.chapter_id %}selected{% endif %}>
+                                                {{ chapter_option.book.name }} - {{ chapter_option.name }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <button type="submit">確認批次加入</button>
+            </form>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

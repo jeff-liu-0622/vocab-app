@@ -3,6 +3,7 @@ from fastapi import FastAPI, Depends, HTTPException, Request, Form
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from .dictionary import lookup_cambridge
+import re
 from typing import Optional
 from urllib.parse import quote, urlencode
 from . import models, schemas, crud
@@ -27,6 +28,57 @@ def parse_word_ids(word_ids: str) -> list[int]:
                 seen_ids.add(word_id)
 
     return ids
+
+
+def clamp_familiarity(value: int) -> int:
+    return max(0, min(value, 5))
+
+
+def parse_batch_words(words_text: str, default_familiarity: int) -> list[tuple[str, int]]:
+    default_familiarity = clamp_familiarity(default_familiarity)
+    parsed_words = []
+
+    for line in words_text.splitlines():
+        clean_line = line.strip()
+        if not clean_line:
+            continue
+
+        match = re.match(r"^(?P<word>.+?)(?:,|\s+)\s*(?P<familiarity>-?\d+)\s*$", clean_line)
+        if match:
+            word = match.group("word").strip().rstrip(",").strip()
+            if word:
+                parsed_words.append((
+                    word,
+                    clamp_familiarity(int(match.group("familiarity"))),
+                ))
+            continue
+
+        for raw_word in clean_line.split(","):
+            word = raw_word.strip()
+            if word:
+                parsed_words.append((word, default_familiarity))
+
+    return parsed_words
+
+
+def build_word_create_from_form(
+    word: str,
+    part_of_speech: str,
+    chinese_meaning: str,
+    phonetic: str,
+    source_url: str,
+    familiarity: int,
+    chapter_id: int,
+) -> schemas.WordCreate:
+    return schemas.WordCreate(
+        word=word.strip(),
+        part_of_speech=part_of_speech,
+        chinese_meaning=chinese_meaning,
+        phonetic=phonetic,
+        source_url=source_url,
+        familiarity=clamp_familiarity(familiarity),
+        chapter_id=chapter_id,
+    )
 
 @app.get("/")
 def home(
@@ -178,8 +230,6 @@ def create_word_from_web(
     word: str = Form(...),
     chinese_meaning: str = Form(""),
     part_of_speech: str = Form(""),
-    definition: str = Form(""),
-    example: str = Form(""),
     phonetic: str = Form(""),
     chapter_id: int = Form(...),
     familiarity: int = Form(0),
@@ -189,8 +239,6 @@ def create_word_from_web(
         word=word,
         chinese_meaning=chinese_meaning,
         part_of_speech=part_of_speech,
-        definition=definition,
-        example=example,
         phonetic=phonetic,
         source_url="",
         familiarity=familiarity,
@@ -227,6 +275,70 @@ def create_chapter_from_web(
 
     return RedirectResponse(url="/", status_code=303)
 
+
+@app.post("/web/quick-add-preview")
+def quick_add_word_preview(
+    request: Request,
+    word: str = Form(...),
+    chapter_id: int = Form(...),
+    familiarity: int = Form(0),
+    db: Session = Depends(get_db)
+):
+    chapter = crud.get_chapter(db, chapter_id)
+    chapters = crud.get_chapters(db)
+
+    if chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    data = lookup_cambridge(word)
+    data["familiarity"] = clamp_familiarity(familiarity)
+    data["chapter_id"] = chapter_id
+
+    return templates.TemplateResponse(
+        name="quick_add_preview.html",
+        request=request,
+        context={
+            "data": data,
+            "chapter": chapter,
+            "chapters": chapters,
+        }
+    )
+
+
+@app.post("/web/quick-add-confirm")
+def quick_add_word_confirm(
+    word: str = Form(...),
+    part_of_speech: str = Form(""),
+    chinese_meaning: str = Form(""),
+    phonetic: str = Form(""),
+    source_url: str = Form(""),
+    familiarity: int = Form(0),
+    chapter_id: int = Form(...),
+    db: Session = Depends(get_db)
+):
+    chapter = crud.get_chapter(db, chapter_id)
+
+    if chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    word_data = build_word_create_from_form(
+        word=word,
+        part_of_speech=part_of_speech,
+        chinese_meaning=chinese_meaning,
+        phonetic=phonetic,
+        source_url=source_url,
+        familiarity=familiarity,
+        chapter_id=chapter_id,
+    )
+
+    crud.create_word(db, word_data)
+
+    return RedirectResponse(
+        url=f"/?selected_chapter_id={chapter_id}&added=1&skipped=0",
+        status_code=303
+    )
+
+
 @app.post("/web/quick-add-word")
 def quick_add_word_from_web(
     word: str = Form(...),
@@ -241,8 +353,7 @@ def quick_add_word_from_web(
 
     data = lookup_cambridge(word)
 
-    # 如果查不到主要資料，就不要存進資料庫
-    if not data["definition"] and not data["chinese_meaning"]:
+    if not data["chinese_meaning"]:
         return RedirectResponse(
             url=f"/?selected_chapter_id={chapter_id}&error=word_not_found",
             status_code=303
@@ -251,9 +362,7 @@ def quick_add_word_from_web(
     word_data = schemas.WordCreate(
         word=data["word"],
         part_of_speech=data["part_of_speech"],
-        definition=data["definition"],
         chinese_meaning=data["chinese_meaning"],
-        example=data["example"],
         phonetic=data["phonetic"],
         source_url=data["source_url"],
         familiarity=familiarity,
@@ -289,6 +398,112 @@ def delete_word_from_web(
         redirect_to = "/"
 
     return RedirectResponse(url=redirect_to, status_code=303)
+
+
+@app.post("/web/batch-add-preview")
+def batch_add_words_preview(
+    request: Request,
+    words_text: str = Form(...),
+    chapter_id: int = Form(...),
+    familiarity: int = Form(0),
+    db: Session = Depends(get_db)
+):
+    chapter = crud.get_chapter(db, chapter_id)
+    chapters = crud.get_chapters(db)
+
+    if chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    rows = []
+    for raw_word, word_familiarity in parse_batch_words(words_text, familiarity):
+        data = lookup_cambridge(raw_word)
+        has_lookup_data = bool(data["chinese_meaning"])
+        data["familiarity"] = word_familiarity
+        data["chapter_id"] = chapter_id
+        data["include"] = has_lookup_data
+        rows.append(data)
+
+    return templates.TemplateResponse(
+        name="batch_add_preview.html",
+        request=request,
+        context={
+            "rows": rows,
+            "chapter": chapter,
+            "chapters": chapters,
+        }
+    )
+
+
+@app.post("/web/batch-add-confirm")
+def batch_add_words_confirm(
+    include_row: list[int] = Form(default=[]),
+    word: list[str] = Form(default=[]),
+    part_of_speech: list[str] = Form(default=[]),
+    chinese_meaning: list[str] = Form(default=[]),
+    phonetic: list[str] = Form(default=[]),
+    source_url: list[str] = Form(default=[]),
+    familiarity: list[int] = Form(default=[]),
+    chapter_id: list[int] = Form(default=[]),
+    db: Session = Depends(get_db)
+):
+    added_count = 0
+    skipped_count = 0
+    failed_words = []
+    selected_chapter_id = chapter_id[0] if chapter_id else None
+
+    for row_index in include_row:
+        if row_index < 0 or row_index >= len(word):
+            continue
+
+        clean_word = word[row_index].strip()
+        if not clean_word:
+            failed_words.append(f"row-{row_index + 1}")
+            continue
+
+        row_chapter_id = chapter_id[row_index] if row_index < len(chapter_id) else None
+        chapter = crud.get_chapter(db, row_chapter_id) if row_chapter_id is not None else None
+        if chapter is None:
+            failed_words.append(clean_word)
+            continue
+
+        selected_chapter_id = row_chapter_id
+        existing_word = crud.get_word_by_text(db, clean_word)
+        if existing_word is not None:
+            crud.add_word_to_chapter(db, existing_word, chapter)
+            skipped_count += 1
+            continue
+
+        word_data = build_word_create_from_form(
+            word=clean_word,
+            part_of_speech=part_of_speech[row_index] if row_index < len(part_of_speech) else "",
+            chinese_meaning=chinese_meaning[row_index] if row_index < len(chinese_meaning) else "",
+            phonetic=phonetic[row_index] if row_index < len(phonetic) else "",
+            source_url=source_url[row_index] if row_index < len(source_url) else "",
+            familiarity=familiarity[row_index] if row_index < len(familiarity) else 0,
+            chapter_id=row_chapter_id,
+        )
+
+        crud.create_word(db, word_data)
+        added_count += 1
+
+    failed_text = quote(",".join(failed_words))
+    if selected_chapter_id is not None:
+        url = (
+            f"/?selected_chapter_id={selected_chapter_id}"
+            f"&added={added_count}"
+            f"&skipped={skipped_count}"
+            f"&failed={failed_text}"
+        )
+    else:
+        url = (
+            f"/?added={added_count}"
+            f"&skipped={skipped_count}"
+            f"&failed={failed_text}"
+        )
+
+    return RedirectResponse(url=url, status_code=303)
+
+
 @app.post("/web/batch-add-words")
 def batch_add_words_from_web(
     words_text: str = Form(...),
@@ -301,17 +516,13 @@ def batch_add_words_from_web(
     if chapter is None:
         raise HTTPException(status_code=404, detail="Chapter not found")
 
-    raw_words = []
-    for line in words_text.replace(",", "\n").splitlines():
-        clean = line.strip()
-        if clean:
-            raw_words.append(clean)
+    parsed_words = parse_batch_words(words_text, familiarity)
 
     added_count = 0
     skipped_count = 0
     failed_words = []
 
-    for raw_word in raw_words:
+    for raw_word, word_familiarity in parsed_words:
         existing_word = crud.get_word_by_text(db, raw_word)
 
         if existing_word is not None:
@@ -321,19 +532,17 @@ def batch_add_words_from_web(
 
         data = lookup_cambridge(raw_word)
 
-        if not data["definition"] and not data["chinese_meaning"]:
+        if not data["chinese_meaning"]:
             failed_words.append(raw_word)
             continue
 
         word_data = schemas.WordCreate(
             word=data["word"],
             part_of_speech=data["part_of_speech"],
-            definition=data["definition"],
             chinese_meaning=data["chinese_meaning"],
-            example=data["example"],
             phonetic=data["phonetic"],
             source_url=data["source_url"],
-            familiarity=familiarity,
+            familiarity=word_familiarity,
             chapter_id=chapter_id,
         )
 
@@ -377,8 +586,6 @@ def update_word_from_web(
     word: str = Form(...),
     chinese_meaning: str = Form(""),
     part_of_speech: str = Form(""),
-    definition: str = Form(""),
-    example: str = Form(""),
     phonetic: str = Form(""),
     source_url: str = Form(""),
     chapter_id: int = Form(...),
@@ -389,8 +596,6 @@ def update_word_from_web(
         word=word,
         chinese_meaning=chinese_meaning,
         part_of_speech=part_of_speech,
-        definition=definition,
-        example=example,
         phonetic=phonetic,
         source_url=source_url,
         familiarity=familiarity,

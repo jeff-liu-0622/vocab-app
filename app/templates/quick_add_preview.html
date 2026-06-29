@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>快速新增預覽 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 22px;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        label {
+            display: block;
+            margin: 12px 0 4px;
+            font-weight: 700;
+        }
+
+        input, select, textarea, button {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            font: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        button {
+            margin-top: 16px;
+            border-color: var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+
+    <section class="panel">
+        <h1>快速新增預覽</h1>
+        <p class="muted">請確認或修改查字典結果，確認後才會加入單字庫。</p>
+
+        <form method="post" action="/web/quick-add-confirm">
+            <label>英文單字</label>
+            <input type="text" name="word" value="{{ data.word or '' }}" required>
+
+            <label>詞性</label>
+            <input type="text" name="part_of_speech" value="{{ data.part_of_speech or '' }}">
+
+            <label>中文意思</label>
+            <input type="text" name="chinese_meaning" value="{{ data.chinese_meaning or '' }}">
+
+            <label>音標</label>
+            <input type="text" name="phonetic" value="{{ data.phonetic or '' }}">
+
+            <label>來源網址</label>
+            <input type="text" name="source_url" value="{{ data.source_url or '' }}">
+
+            <label>熟悉度 0-5</label>
+            <input type="number" name="familiarity" value="{{ data.familiarity }}" min="0" max="5">
+
+            <label>加入章節</label>
+            <select name="chapter_id" required>
+                {% for chapter_option in chapters %}
+                    <option value="{{ chapter_option.id }}" {% if chapter_option.id == data.chapter_id %}selected{% endif %}>
+                        {{ chapter_option.book.name }} - {{ chapter_option.name }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <button type="submit">確認加入</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

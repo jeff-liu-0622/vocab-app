@@ -278,8 +278,8 @@
         <details class="panel" open>
             <summary>快速新增單字</summary>
             <div class="panel-body">
-                <p class="muted">輸入英文單字後，系統會嘗試從 Cambridge Dictionary 帶入詞性、解釋、中文與例句。</p>
-                <form method="post" action="/web/quick-add-word">
+                <p class="muted">輸入英文單字後，系統會嘗試從 Cambridge Dictionary 帶入詞性、中文與音標。</p>
+                <form method="post" action="/web/quick-add-preview">
                     <label>加入到章節</label>
                     <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
                         {% for chapter in chapters %}
@@ -295,7 +295,7 @@
                     <label>初始熟悉度 0-5</label>
                     <input type="number" name="familiarity" value="0" min="0" max="5">
 
-                    <button type="submit" {% if not chapters %}disabled{% endif %}>查字典並加入</button>
+                    <button type="submit" {% if not chapters %}disabled{% endif %}>查字典並預覽</button>
                 </form>
             </div>
         </details>
@@ -303,8 +303,8 @@
         <details class="panel">
             <summary>批次新增</summary>
             <div class="panel-body">
-                <p class="muted">每行一個單字，也可以用逗號分隔。已存在的單字會加入本章節。</p>
-                <form method="post" action="/web/batch-add-words">
+                <p class="muted">每行一個單字，也可以在單字後加熟悉度 0-5，例如 abandon 0 或 empirical, 3。沒有填數字時會使用下方預設熟悉度。</p>
+                <form method="post" action="/web/batch-add-preview">
                     <label>加入到章節</label>
                     <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
                         {% for chapter in chapters %}
@@ -315,12 +315,12 @@
                     </select>
 
                     <label>單字清單</label>
-                    <textarea name="words_text" rows="8" placeholder="abandon&#10;conduct&#10;significant&#10;empirical" required></textarea>
+                    <textarea name="words_text" rows="8" placeholder="abandon 0&#10;conduct 2&#10;significant&#10;empirical, 3" required></textarea>
 
                     <label>初始熟悉度 0-5</label>
                     <input type="number" name="familiarity" value="0" min="0" max="5">
 
-                    <button type="submit" {% if not chapters %}disabled{% endif %}>批次查字典並加入</button>
+                    <button type="submit" {% if not chapters %}disabled{% endif %}>批次查字典並預覽</button>
                 </form>
             </div>
         </details>
@@ -339,12 +339,6 @@
 
                     <label>詞性</label>
                     <input type="text" name="part_of_speech" placeholder="verb">
-
-                    <label>英文解釋</label>
-                    <textarea name="definition" placeholder="to leave a place, thing, or person"></textarea>
-
-                    <label>例句</label>
-                    <textarea name="example" placeholder="He abandoned the plan."></textarea>
 
                     <label>音標</label>
                     <input type="text" name="phonetic" placeholder="/əˈbæn.dən/">

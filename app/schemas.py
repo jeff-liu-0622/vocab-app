@@ -32,9 +32,7 @@ class ChapterRead(BaseModel):
 class WordCreate(BaseModel):
     word: str
     part_of_speech: Optional[str] = None
-    definition: Optional[str] = None
     chinese_meaning: Optional[str] = None
-    example: Optional[str] = None
     phonetic: Optional[str] = None
     source_url: Optional[str] = None
     familiarity: int = 0
@@ -45,9 +43,7 @@ class WordRead(BaseModel):
     id: int
     word: str
     part_of_speech: Optional[str]
-    definition: Optional[str]
     chinese_meaning: Optional[str]
-    example: Optional[str]
     phonetic: Optional[str]
     source_url: Optional[str]
     familiarity: int

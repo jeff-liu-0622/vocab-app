@@ -26,9 +26,7 @@ def lookup_cambridge(word: str) -> dict:
         return {
             "word": clean_word,
             "part_of_speech": None,
-            "definition": None,
             "chinese_meaning": None,
-            "example": None,
             "phonetic": None,
             "source_url": url,
         }
@@ -38,16 +36,12 @@ def lookup_cambridge(word: str) -> dict:
     headword_el = soup.select_one(".hw.dhw")
     pos_el = soup.select_one(".pos.dpos")
     phonetic_el = soup.select_one(".ipa.dipa")
-    definition_el = soup.select_one(".def.ddef_d.db")
     translation_el = soup.select_one(".trans.dtrans.dtrans-se")
-    example_el = soup.select_one(".examp.dexamp")
 
     return {
         "word": headword_el.get_text(" ", strip=True) if headword_el else clean_word,
         "part_of_speech": pos_el.get_text(" ", strip=True) if pos_el else None,
-        "definition": definition_el.get_text(" ", strip=True) if definition_el else None,
         "chinese_meaning": translation_el.get_text(" ", strip=True) if translation_el else None,
-        "example": example_el.get_text(" ", strip=True) if example_el else None,
         "phonetic": phonetic_el.get_text(" ", strip=True) if phonetic_el else None,
         "source_url": url,
     }
