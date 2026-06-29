@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>複習測驗 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+            --success: #197a43;
+            --danger: #b42318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 22px;
+        }
+
+        .word {
+            margin: 12px 0 4px;
+            font-size: 42px;
+            font-weight: 800;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        input, button {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            font: inherit;
+        }
+
+        label {
+            display: block;
+            margin: 18px 0 6px;
+            font-weight: 700;
+        }
+
+        button {
+            margin-top: 12px;
+            border-color: var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .answer-box {
+            margin-top: 18px;
+            padding: 14px;
+            border-radius: 8px;
+            background: #f0f2f5;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .correct {
+            border-color: var(--success);
+            background: var(--success);
+        }
+
+        .wrong {
+            border-color: var(--danger);
+            background: var(--danger);
+        }
+
+        @media (max-width: 560px) {
+            .actions {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回到單字庫</a></p>
+    <h1>複習測驗</h1>
+    <p class="muted">{{ chapter.book.name }} - {{ chapter.name }}</p>
+
+    {% if words|length == 0 %}
+        <section class="panel">
+            <p>這個章節目前沒有可複習的單字。</p>
+        </section>
+    {% else %}
+        {% set word = words[0] %}
+
+        <section class="panel">
+            <p class="muted">看英文單字，輸入你記得的中文意思，再自己判斷是否答對。</p>
+
+            <div class="word">{{ word.word }}</div>
+            <div class="muted">
+                {{ word.part_of_speech or "未填詞性" }}
+                {% if word.phonetic %} · {{ word.phonetic }}{% endif %}
+            </div>
+
+            {% if show_answer %}
+                <div class="answer-box">
+                    <p><strong>你的答案：</strong>{{ user_answer }}</p>
+                    <p><strong>中文：</strong>{{ word.chinese_meaning or "未填" }}</p>
+                    <p><strong>英文解釋：</strong>{{ word.definition or "未填" }}</p>
+                    <p><strong>例句：</strong>{{ word.example or "未填" }}</p>
+                </div>
+
+                <div class="actions">
+                    <form method="post" action="/web/quiz/grade">
+                        <input type="hidden" name="word_id" value="{{ word.id }}">
+                        <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
+                        <input type="hidden" name="count" value="{{ count }}">
+                        <input type="hidden" name="is_correct" value="true">
+                        <button type="submit" class="correct">我答對了</button>
+                    </form>
+
+                    <form method="post" action="/web/quiz/grade">
+                        <input type="hidden" name="word_id" value="{{ word.id }}">
+                        <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
+                        <input type="hidden" name="count" value="{{ count }}">
+                        <input type="hidden" name="is_correct" value="false">
+                        <button type="submit" class="wrong">我答錯了</button>
+                    </form>
+                </div>
+            {% else %}
+                <form method="post" action="/web/quiz/check">
+                    <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
+                    <input type="hidden" name="count" value="{{ count }}">
+                    <input type="hidden" name="word_id" value="{{ word.id }}">
+
+                    <label>中文意思</label>
+                    <input type="text" name="user_answer" placeholder="輸入你記得的意思" autofocus required>
+
+                    <button type="submit">看答案</button>
+                </form>
+            {% endif %}
+        </section>
+    {% endif %}
+</main>
+</body>
+</html>
