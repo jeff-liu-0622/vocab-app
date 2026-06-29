@@ -37,30 +37,16 @@
         }
 
         header {
-            display: flex;
-            justify-content: space-between;
-            gap: 16px;
-            align-items: end;
             margin-bottom: 24px;
         }
 
-        h1, h2, h3, p {
+        h1, h2, p {
             margin-top: 0;
         }
 
         h1 {
             margin-bottom: 4px;
             font-size: 32px;
-        }
-
-        h2 {
-            margin-bottom: 14px;
-            font-size: 20px;
-        }
-
-        h3 {
-            margin-bottom: 8px;
-            font-size: 18px;
         }
 
         a {
@@ -80,16 +66,60 @@
             margin-bottom: 16px;
         }
 
-        .panel, .word-card {
+        details.panel,
+        .panel {
             background: var(--panel);
             border: 1px solid var(--line);
             border-radius: 8px;
-            padding: 18px;
         }
 
-        .stack {
+        details.panel {
+            overflow: hidden;
+        }
+
+        summary {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 18px;
+            color: var(--text);
+            font-size: 18px;
+            font-weight: 800;
+            list-style: none;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        summary::-webkit-details-marker {
+            display: none;
+        }
+
+        summary::after {
+            content: "+";
             display: grid;
-            gap: 16px;
+            place-items: center;
+            width: 28px;
+            height: 28px;
+            flex: 0 0 auto;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            color: var(--accent);
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        details[open] > summary {
+            border-bottom: 1px solid var(--line);
+            background: #f8fafc;
+        }
+
+        details[open] > summary::after {
+            content: "-";
+        }
+
+        .panel-body {
+            padding: 18px;
         }
 
         label {
@@ -98,7 +128,8 @@
             font-weight: 700;
         }
 
-        input, select, textarea, button {
+        input, select, textarea, button,
+        .button-link {
             width: 100%;
             padding: 10px 12px;
             border: 1px solid var(--line);
@@ -110,28 +141,21 @@
             resize: vertical;
         }
 
-        button {
+        button,
+        .button-link {
+            display: inline-block;
             margin-top: 12px;
             border-color: var(--accent);
             background: var(--accent);
             color: #ffffff;
             font-weight: 700;
+            text-align: center;
             cursor: pointer;
         }
 
-        button:hover {
+        button:hover,
+        .button-link:hover {
             background: var(--accent-dark);
-        }
-
-        button.secondary {
-            border-color: var(--line);
-            background: #ffffff;
-            color: var(--text);
-        }
-
-        button.danger {
-            border-color: var(--danger);
-            background: var(--danger);
         }
 
         button:disabled {
@@ -179,51 +203,9 @@
             background: #f0f2f5;
         }
 
-        .word-list {
-            display: grid;
-            gap: 12px;
-        }
-
-        .word-head {
-            display: flex;
-            justify-content: space-between;
-            gap: 12px;
-            align-items: start;
-        }
-
-        .word-title {
-            font-size: 22px;
-            font-weight: 800;
-        }
-
-        .word-actions {
-            display: flex;
-            gap: 8px;
-            min-width: 160px;
-        }
-
-        .word-actions form,
-        .word-actions a {
-            flex: 1;
-        }
-
-        .meta {
-            color: var(--muted);
-            font-size: 14px;
-        }
-
         @media (max-width: 760px) {
-            header, .word-head {
-                display: block;
-            }
-
             .grid {
                 grid-template-columns: 1fr;
-            }
-
-            .word-actions {
-                margin-top: 12px;
-                min-width: 0;
             }
         }
     </style>
@@ -231,10 +213,8 @@
 <body>
 <main>
     <header>
-        <div>
-            <h1>Vocab App</h1>
-            <p class="muted">整理教材單字、快速查字典，並用熟悉度安排複習。</p>
-        </div>
+        <h1>Vocab App</h1>
+        <p class="muted">整理教材單字、快速查字典，並用熟悉度安排複習。</p>
     </header>
 
     {% if error == "word_not_found" %}
@@ -263,120 +243,130 @@
     {% endif %}
 
     <section class="grid">
-        <div class="panel">
-            <h2>建立分類</h2>
-            <form method="post" action="/web/books">
-                <label>書本或分類名稱</label>
-                <input type="text" name="name" placeholder="TOEIC / 學校課本 / 常用片語" required>
-                <button type="submit">新增分類</button>
-            </form>
-        </div>
+        <details class="panel">
+            <summary>建立分類</summary>
+            <div class="panel-body">
+                <form method="post" action="/web/books">
+                    <label>書本或分類名稱</label>
+                    <input type="text" name="name" placeholder="TOEIC / 學校課本 / 常用片語" required>
+                    <button type="submit">新增分類</button>
+                </form>
+            </div>
+        </details>
 
-        <div class="panel">
-            <h2>建立章節</h2>
-            <form method="post" action="/web/chapters">
-                <label>章節名稱</label>
-                <input type="text" name="name" placeholder="Chapter 1 / Unit 3 / 2026-06-29" required>
+        <details class="panel">
+            <summary>建立章節</summary>
+            <div class="panel-body">
+                <form method="post" action="/web/chapters">
+                    <label>章節名稱</label>
+                    <input type="text" name="name" placeholder="Chapter 1 / Unit 3 / 2026-06-29" required>
 
-                <label>所屬分類</label>
-                <select name="book_id" required {% if not books %}disabled{% endif %}>
-                    {% for book in books %}
-                        <option value="{{ book.id }}">{{ book.name }}</option>
-                    {% endfor %}
-                </select>
+                    <label>所屬分類</label>
+                    <select name="book_id" required {% if not books %}disabled{% endif %}>
+                        {% for book in books %}
+                            <option value="{{ book.id }}">{{ book.name }}</option>
+                        {% endfor %}
+                    </select>
 
-                <button type="submit" {% if not books %}disabled{% endif %}>新增章節</button>
-            </form>
-        </div>
+                    <button type="submit" {% if not books %}disabled{% endif %}>新增章節</button>
+                </form>
+            </div>
+        </details>
     </section>
 
     <section class="grid">
-        <div class="panel">
-            <h2>快速新增單字</h2>
-            <p class="muted">輸入英文單字後，系統會嘗試從 Cambridge Dictionary 帶入詞性、解釋、中文與例句。</p>
-            <form method="post" action="/web/quick-add-word">
-                <label>加入到章節</label>
-                <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
-                    {% for chapter in chapters %}
-                        <option value="{{ chapter.id }}" {% if selected_chapter_id == chapter.id %}selected{% endif %}>
-                            {{ chapter.book.name }} - {{ chapter.name }}
-                        </option>
-                    {% endfor %}
-                </select>
+        <details class="panel" open>
+            <summary>快速新增單字</summary>
+            <div class="panel-body">
+                <p class="muted">輸入英文單字後，系統會嘗試從 Cambridge Dictionary 帶入詞性、解釋、中文與例句。</p>
+                <form method="post" action="/web/quick-add-word">
+                    <label>加入到章節</label>
+                    <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
+                        {% for chapter in chapters %}
+                            <option value="{{ chapter.id }}" {% if selected_chapter_id == chapter.id %}selected{% endif %}>
+                                {{ chapter.book.name }} - {{ chapter.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
 
-                <label>英文單字</label>
-                <input type="text" name="word" placeholder="abandon" required autofocus>
+                    <label>英文單字</label>
+                    <input type="text" name="word" placeholder="abandon" required autofocus>
 
-                <label>初始熟悉度 0-5</label>
-                <input type="number" name="familiarity" value="0" min="0" max="5">
+                    <label>初始熟悉度 0-5</label>
+                    <input type="number" name="familiarity" value="0" min="0" max="5">
 
-                <button type="submit" {% if not chapters %}disabled{% endif %}>查字典並加入</button>
-            </form>
-        </div>
+                    <button type="submit" {% if not chapters %}disabled{% endif %}>查字典並加入</button>
+                </form>
+            </div>
+        </details>
 
-        <div class="panel">
-            <h2>批次新增</h2>
-            <p class="muted">每行一個單字，也可以用逗號分隔。已存在的單字會加入本章節。</p>
-            <form method="post" action="/web/batch-add-words">
-                <label>加入到章節</label>
-                <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
-                    {% for chapter in chapters %}
-                        <option value="{{ chapter.id }}" {% if selected_chapter_id == chapter.id %}selected{% endif %}>
-                            {{ chapter.book.name }} - {{ chapter.name }}
-                        </option>
-                    {% endfor %}
-                </select>
+        <details class="panel">
+            <summary>批次新增</summary>
+            <div class="panel-body">
+                <p class="muted">每行一個單字，也可以用逗號分隔。已存在的單字會加入本章節。</p>
+                <form method="post" action="/web/batch-add-words">
+                    <label>加入到章節</label>
+                    <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
+                        {% for chapter in chapters %}
+                            <option value="{{ chapter.id }}" {% if selected_chapter_id == chapter.id %}selected{% endif %}>
+                                {{ chapter.book.name }} - {{ chapter.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
 
-                <label>單字清單</label>
-                <textarea name="words_text" rows="8" placeholder="abandon&#10;conduct&#10;significant&#10;empirical" required></textarea>
+                    <label>單字清單</label>
+                    <textarea name="words_text" rows="8" placeholder="abandon&#10;conduct&#10;significant&#10;empirical" required></textarea>
 
-                <label>初始熟悉度 0-5</label>
-                <input type="number" name="familiarity" value="0" min="0" max="5">
+                    <label>初始熟悉度 0-5</label>
+                    <input type="number" name="familiarity" value="0" min="0" max="5">
 
-                <button type="submit" {% if not chapters %}disabled{% endif %}>批次查字典並加入</button>
-            </form>
-        </div>
+                    <button type="submit" {% if not chapters %}disabled{% endif %}>批次查字典並加入</button>
+                </form>
+            </div>
+        </details>
     </section>
 
     <section class="grid">
-        <div class="panel">
-            <h2>手動新增</h2>
-            <form method="post" action="/web/words">
-                <label>英文單字</label>
-                <input type="text" name="word" placeholder="abandon" required>
+        <details class="panel">
+            <summary>手動新增</summary>
+            <div class="panel-body">
+                <form method="post" action="/web/words">
+                    <label>英文單字</label>
+                    <input type="text" name="word" placeholder="abandon" required>
 
-                <label>中文意思</label>
-                <input type="text" name="chinese_meaning" placeholder="放棄；離棄">
+                    <label>中文意思</label>
+                    <input type="text" name="chinese_meaning" placeholder="放棄；離棄">
 
-                <label>詞性</label>
-                <input type="text" name="part_of_speech" placeholder="verb">
+                    <label>詞性</label>
+                    <input type="text" name="part_of_speech" placeholder="verb">
 
-                <label>英文解釋</label>
-                <textarea name="definition" placeholder="to leave a place, thing, or person"></textarea>
+                    <label>英文解釋</label>
+                    <textarea name="definition" placeholder="to leave a place, thing, or person"></textarea>
 
-                <label>例句</label>
-                <textarea name="example" placeholder="He abandoned the plan."></textarea>
+                    <label>例句</label>
+                    <textarea name="example" placeholder="He abandoned the plan."></textarea>
 
-                <label>音標</label>
-                <input type="text" name="phonetic" placeholder="/əˈbæn.dən/">
+                    <label>音標</label>
+                    <input type="text" name="phonetic" placeholder="/əˈbæn.dən/">
 
-                <label>章節</label>
-                <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
-                    {% for chapter in chapters %}
-                        <option value="{{ chapter.id }}">{{ chapter.book.name }} - {{ chapter.name }}</option>
-                    {% endfor %}
-                </select>
+                    <label>章節</label>
+                    <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
+                        {% for chapter in chapters %}
+                            <option value="{{ chapter.id }}">{{ chapter.book.name }} - {{ chapter.name }}</option>
+                        {% endfor %}
+                    </select>
 
-                <label>熟悉度 0-5</label>
-                <input type="number" name="familiarity" value="0" min="0" max="5">
+                    <label>熟悉度 0-5</label>
+                    <input type="number" name="familiarity" value="0" min="0" max="5">
 
-                <button type="submit" {% if not chapters %}disabled{% endif %}>新增單字</button>
-            </form>
-        </div>
+                    <button type="submit" {% if not chapters %}disabled{% endif %}>新增單字</button>
+                </form>
+            </div>
+        </details>
 
-        <div class="stack">
-            <div class="panel">
-                <h2>開始複習</h2>
+        <details class="panel">
+            <summary>開始複習</summary>
+            <div class="panel-body">
                 <form method="get" action="/quiz-page">
                     <label>複習章節</label>
                     <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
@@ -393,9 +383,13 @@
                     <button type="submit" {% if not chapters %}disabled{% endif %}>開始測驗</button>
                 </form>
             </div>
+        </details>
+    </section>
 
-            <div class="panel">
-                <h2>章節狀態</h2>
+    <section class="grid">
+        <details class="panel" open>
+            <summary>章節統計</summary>
+            <div class="panel-body">
                 <table>
                     <thead>
                     <tr>
@@ -419,57 +413,15 @@
                     </tbody>
                 </table>
             </div>
-        </div>
-    </section>
+        </details>
 
-    <section class="panel">
-        <h2>單字庫</h2>
-
-        {% if not words %}
-            <p class="muted">還沒有單字。先從快速新增或批次新增開始。</p>
-        {% endif %}
-
-        <div class="word-list">
-            {% for word in words %}
-                <article class="word-card">
-                    <div class="word-head">
-                        <div>
-                            <div class="word-title">{{ word.word }}</div>
-                            <div class="meta">
-                                {{ word.part_of_speech or "未填詞性" }}
-                                {% if word.phonetic %} · {{ word.phonetic }}{% endif %}
-                            </div>
-                        </div>
-                        <div class="word-actions">
-                            <a href="/words/{{ word.id }}/edit">
-                                <button type="button" class="secondary">編輯</button>
-                            </a>
-                            <form method="post" action="/web/words/delete" onsubmit="return confirm('確定要刪除這個單字嗎？');">
-                                <input type="hidden" name="word_id" value="{{ word.id }}">
-                                <button type="submit" class="danger">刪除</button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <p><strong>中文：</strong>{{ word.chinese_meaning or "未填" }}</p>
-                    <p><strong>英文解釋：</strong>{{ word.definition or "未填" }}</p>
-                    <p><strong>例句：</strong>{{ word.example or "未填" }}</p>
-
-                    <p class="meta">
-                        熟悉度 {{ word.familiarity }}/5 · 答對 {{ word.correct_count }} · 答錯 {{ word.wrong_count }}
-                    </p>
-                    <p class="meta">
-                        章節：
-                        {% for chapter in word.chapters %}
-                            {{ chapter.book.name }} - {{ chapter.name }}{% if not loop.last %}、{% endif %}
-                        {% endfor %}
-                    </p>
-                    {% if word.source_url %}
-                        <p class="meta"><a href="{{ word.source_url }}" target="_blank" rel="noreferrer">查看來源</a></p>
-                    {% endif %}
-                </article>
-            {% endfor %}
-        </div>
+        <section class="panel">
+            <div class="panel-body">
+                <h2>單字庫</h2>
+                <p class="muted">單字庫已移到獨立頁面，可以依分類與章節瀏覽、編輯或刪除單字。</p>
+                <a class="button-link" href="/library">前往單字庫</a>
+            </div>
+        </section>
     </section>
 </main>
 </body>

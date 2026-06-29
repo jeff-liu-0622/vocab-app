@@ -39,7 +39,7 @@
             text-decoration: none;
         }
 
-        h1, p {
+        h1, h2, p {
             margin-top: 0;
         }
 
@@ -48,6 +48,41 @@
             border: 1px solid var(--line);
             border-radius: 8px;
             padding: 22px;
+        }
+
+        .quiz-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            align-items: start;
+            margin-bottom: 18px;
+        }
+
+        .progress {
+            min-width: 112px;
+            padding: 6px 10px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            color: var(--accent);
+            font-weight: 700;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .stat {
+            padding: 6px 10px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: #ffffff;
+            color: var(--muted);
+            font-size: 14px;
         }
 
         .word {
@@ -109,27 +144,40 @@
         }
 
         @media (max-width: 560px) {
-            .actions {
-                grid-template-columns: 1fr;
+            .quiz-header, .actions {
+                display: block;
+            }
+
+            .progress {
+                display: inline-block;
+                margin-top: 10px;
             }
         }
     </style>
 </head>
 <body>
 <main>
-    <p><a href="/">回到單字庫</a></p>
+    <p><a href="/">回到首頁</a></p>
     <h1>複習測驗</h1>
     <p class="muted">{{ chapter.book.name }} - {{ chapter.name }}</p>
 
-    {% if words|length == 0 %}
+    <div class="stats">
+        <span class="stat">已完成 {{ done }}</span>
+        <span class="stat">答對 {{ correct }}</span>
+        <span class="stat">答錯 {{ wrong }}</span>
+    </div>
+
+    {% if not word %}
         <section class="panel">
-            <p>這個章節目前沒有可複習的單字。</p>
+            <h2>沒有可複習的單字</h2>
+            <p class="muted">這個章節目前沒有可用的題目。</p>
         </section>
     {% else %}
-        {% set word = words[0] %}
-
         <section class="panel">
-            <p class="muted">看英文單字，輸入你記得的中文意思，再自己判斷是否答對。</p>
+            <div class="quiz-header">
+                <p class="muted">看英文單字，輸入你記得的中文意思，再自己判斷是否答對。</p>
+                <div class="progress">第 {{ current }} / {{ total }} 題</div>
+            </div>
 
             <div class="word">{{ word.word }}</div>
             <div class="muted">
@@ -150,6 +198,11 @@
                         <input type="hidden" name="word_id" value="{{ word.id }}">
                         <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
                         <input type="hidden" name="count" value="{{ count }}">
+                        <input type="hidden" name="word_ids" value="{{ word_ids }}">
+                        <input type="hidden" name="current_index" value="{{ current_index }}">
+                        <input type="hidden" name="done" value="{{ done }}">
+                        <input type="hidden" name="correct" value="{{ correct }}">
+                        <input type="hidden" name="wrong" value="{{ wrong }}">
                         <input type="hidden" name="is_correct" value="true">
                         <button type="submit" class="correct">我答對了</button>
                     </form>
@@ -158,6 +211,11 @@
                         <input type="hidden" name="word_id" value="{{ word.id }}">
                         <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
                         <input type="hidden" name="count" value="{{ count }}">
+                        <input type="hidden" name="word_ids" value="{{ word_ids }}">
+                        <input type="hidden" name="current_index" value="{{ current_index }}">
+                        <input type="hidden" name="done" value="{{ done }}">
+                        <input type="hidden" name="correct" value="{{ correct }}">
+                        <input type="hidden" name="wrong" value="{{ wrong }}">
                         <input type="hidden" name="is_correct" value="false">
                         <button type="submit" class="wrong">我答錯了</button>
                     </form>
@@ -166,6 +224,11 @@
                 <form method="post" action="/web/quiz/check">
                     <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
                     <input type="hidden" name="count" value="{{ count }}">
+                    <input type="hidden" name="word_ids" value="{{ word_ids }}">
+                    <input type="hidden" name="current_index" value="{{ current_index }}">
+                    <input type="hidden" name="done" value="{{ done }}">
+                    <input type="hidden" name="correct" value="{{ correct }}">
+                    <input type="hidden" name="wrong" value="{{ wrong }}">
                     <input type="hidden" name="word_id" value="{{ word.id }}">
 
                     <label>中文意思</label>

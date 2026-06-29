@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>單字庫 - Vocab App</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+            --accent-dark: #1d4ed8;
+            --danger: #b42318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            align-items: end;
+            margin-bottom: 24px;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        h1 {
+            margin-bottom: 4px;
+            font-size: 32px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .muted,
+        .meta {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .button-link,
+        button {
+            display: inline-block;
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--accent);
+            border-radius: 6px;
+            background: var(--accent);
+            color: #ffffff;
+            font: inherit;
+            font-weight: 700;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .button-link:hover,
+        button:hover {
+            background: var(--accent-dark);
+        }
+
+        button.secondary {
+            border-color: var(--line);
+            background: #ffffff;
+            color: var(--text);
+        }
+
+        button.danger {
+            border-color: var(--danger);
+            background: var(--danger);
+        }
+
+        .library-list,
+        .chapter-list,
+        .word-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        details,
+        .word-card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        summary {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 18px;
+            color: var(--text);
+            font-size: 18px;
+            font-weight: 800;
+            list-style: none;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        summary::-webkit-details-marker {
+            display: none;
+        }
+
+        summary::after {
+            content: "+";
+            display: grid;
+            place-items: center;
+            width: 28px;
+            height: 28px;
+            flex: 0 0 auto;
+            margin-left: auto;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            color: var(--accent);
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        details[open] > summary {
+            border-bottom: 1px solid var(--line);
+            background: #f8fafc;
+        }
+
+        details[open] > summary::after {
+            content: "-";
+        }
+
+        .details-body {
+            padding: 14px;
+        }
+
+        .chapter-list summary {
+            font-size: 16px;
+            padding: 12px 14px;
+        }
+
+        .count-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 28px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: var(--accent);
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .word-card {
+            padding: 18px;
+        }
+
+        .word-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: start;
+        }
+
+        .word-title {
+            font-size: 22px;
+            font-weight: 800;
+        }
+
+        .word-actions {
+            display: flex;
+            gap: 8px;
+            min-width: 160px;
+        }
+
+        .word-actions form,
+        .word-actions a {
+            flex: 1;
+        }
+
+        @media (max-width: 760px) {
+            header,
+            .word-head {
+                display: block;
+            }
+
+            .word-actions {
+                margin-top: 12px;
+                min-width: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <div>
+            <h1>單字庫</h1>
+            <p class="muted">依分類與章節瀏覽所有單字。</p>
+        </div>
+        <a class="button-link" href="/">回首頁</a>
+    </header>
+
+    <div class="library-list">
+        {% for book in books %}
+            <details>
+                <summary>{{ book.name }}</summary>
+                <div class="details-body">
+                    <div class="chapter-list">
+                        {% for chapter in book.chapters %}
+                            <details>
+                                <summary>
+                                    {{ chapter.name }}
+                                    <span class="count-badge">{{ chapter.words|length }}</span>
+                                </summary>
+                                <div class="details-body">
+                                    {% if chapter.words|length == 0 %}
+                                        <p class="muted">這個章節目前沒有單字</p>
+                                    {% else %}
+                                        <div class="word-list">
+                                            {% for word in chapter.words %}
+                                                <article class="word-card">
+                                                    <div class="word-head">
+                                                        <div>
+                                                            <div class="word-title">{{ word.word }}</div>
+                                                            <div class="meta">
+                                                                {{ word.part_of_speech or "未填詞性" }}
+                                                                {% if word.phonetic %} · {{ word.phonetic }}{% endif %}
+                                                            </div>
+                                                        </div>
+                                                        <div class="word-actions">
+                                                            <a href="/words/{{ word.id }}/edit">
+                                                                <button type="button" class="secondary">編輯</button>
+                                                            </a>
+                                                            <form method="post" action="/web/words/delete" onsubmit="return confirm('確定要刪除這個單字嗎？');">
+                                                                <input type="hidden" name="word_id" value="{{ word.id }}">
+                                                                <input type="hidden" name="redirect_to" value="/library">
+                                                                <button type="submit" class="danger">刪除</button>
+                                                            </form>
+                                                        </div>
+                                                    </div>
+
+                                                    <p><strong>中文：</strong>{{ word.chinese_meaning or "未填" }}</p>
+                                                    <p><strong>英文解釋：</strong>{{ word.definition or "未填" }}</p>
+                                                    <p><strong>例句：</strong>{{ word.example or "未填" }}</p>
+
+                                                    <p class="meta">
+                                                        熟悉度 {{ word.familiarity }}/5 · 答對 {{ word.correct_count }} · 答錯 {{ word.wrong_count }}
+                                                    </p>
+                                                    {% if word.source_url %}
+                                                        <p class="meta"><a href="{{ word.source_url }}" target="_blank" rel="noreferrer">查看來源</a></p>
+                                                    {% endif %}
+                                                </article>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </details>
+                        {% endfor %}
+                    </div>
+                </div>
+            </details>
+        {% endfor %}
+    </div>
+</main>
+</body>
+</html>

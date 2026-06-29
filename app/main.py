@@ -4,7 +4,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from .dictionary import lookup_cambridge
 from typing import Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from . import models, schemas, crud
 from .database import engine, get_db
 
@@ -12,6 +12,21 @@ models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 templates = Jinja2Templates(directory="app/templates")
+
+
+def parse_word_ids(word_ids: str) -> list[int]:
+    ids = []
+    seen_ids = set()
+
+    for raw_id in word_ids.split(","):
+        clean_id = raw_id.strip()
+        if clean_id.isdigit():
+            word_id = int(clean_id)
+            if word_id not in seen_ids:
+                ids.append(word_id)
+                seen_ids.add(word_id)
+
+    return ids
 
 @app.get("/")
 def home(
@@ -43,6 +58,20 @@ def home(
             "failed": failed,
         }
     )
+
+
+@app.get("/library")
+def library_page(request: Request, db: Session = Depends(get_db)):
+    books = crud.get_books(db)
+
+    return templates.TemplateResponse(
+        name="library.html",
+        request=request,
+        context={
+            "books": books,
+        }
+    )
+
 
 @app.post("/books", response_model=schemas.BookRead)
 def create_book(book: schemas.BookCreate, db: Session = Depends(get_db)):
@@ -248,6 +277,7 @@ def delete_word(word_id: int, db: Session = Depends(get_db)):
 @app.post("/web/words/delete")
 def delete_word_from_web(
     word_id: int = Form(...),
+    redirect_to: str = Form("/"),
     db: Session = Depends(get_db)
 ):
     word = crud.delete_word(db, word_id)
@@ -255,7 +285,10 @@ def delete_word_from_web(
     if word is None:
         raise HTTPException(status_code=404, detail="Word not found")
 
-    return RedirectResponse(url="/", status_code=303)
+    if redirect_to not in {"/", "/library"}:
+        redirect_to = "/"
+
+    return RedirectResponse(url=redirect_to, status_code=303)
 @app.post("/web/batch-add-words")
 def batch_add_words_from_web(
     words_text: str = Form(...),
@@ -375,21 +408,64 @@ def quiz_page(
     request: Request,
     chapter_id: int,
     count: int = 10,
+    word_ids: str = "",
+    current_index: int = 0,
+    done: int = 0,
+    correct: int = 0,
+    wrong: int = 0,
     db: Session = Depends(get_db)
 ):
-    words = crud.get_review_words_by_chapter(db, chapter_id, count)
     chapter = crud.get_chapter(db, chapter_id)
 
-    if words is None or chapter is None:
+    if chapter is None:
         raise HTTPException(status_code=404, detail="Chapter not found")
+
+    selected_word_ids = parse_word_ids(word_ids)
+
+    if not selected_word_ids:
+        review_words = crud.get_review_words_by_chapter(db, chapter_id, count)
+        if review_words is None:
+            raise HTTPException(status_code=404, detail="Chapter not found")
+        selected_word_ids = parse_word_ids(
+            ",".join(str(word.id) for word in review_words)
+        )
+
+    total = len(selected_word_ids)
+    current_index = max(current_index, 0)
+
+    if total > 0 and current_index >= total:
+        return templates.TemplateResponse(
+            name="quiz_result.html",
+            request=request,
+            context={
+                "chapter": chapter,
+                "count": count,
+                "total": total,
+                "done": done,
+                "correct": correct,
+                "wrong": wrong,
+                "word_ids": ",".join(str(word_id) for word_id in selected_word_ids),
+            }
+        )
+
+    word = None
+    if total > 0:
+        word = crud.get_word(db, selected_word_ids[current_index])
 
     return templates.TemplateResponse(
         name="quiz.html",
         request=request,
         context={
-            "words": words,
+            "word": word,
             "chapter": chapter,
             "count": count,
+            "total": total,
+            "current_index": current_index,
+            "current": current_index + 1,
+            "word_ids": ",".join(str(word_id) for word_id in selected_word_ids),
+            "done": done,
+            "correct": correct,
+            "wrong": wrong,
             "show_answer": False,
             "user_answer": "",
         }
@@ -402,11 +478,17 @@ def check_quiz_answer(
     word_id: int = Form(...),
     chapter_id: int = Form(...),
     count: int = Form(10),
+    word_ids: str = Form(...),
+    current_index: int = Form(0),
+    done: int = Form(0),
+    correct: int = Form(0),
+    wrong: int = Form(0),
     user_answer: str = Form(...),
     db: Session = Depends(get_db)
 ):
     word = crud.get_word(db, word_id)
     chapter = crud.get_chapter(db, chapter_id)
+    selected_word_ids = parse_word_ids(word_ids)
 
     if word is None or chapter is None:
         raise HTTPException(status_code=404, detail="Word or chapter not found")
@@ -415,9 +497,16 @@ def check_quiz_answer(
         name="quiz.html",
         request=request,
         context={
-            "words": [word],
+            "word": word,
             "chapter": chapter,
             "count": count,
+            "total": len(selected_word_ids),
+            "current_index": max(current_index, 0),
+            "current": max(current_index, 0) + 1,
+            "word_ids": word_ids,
+            "done": done,
+            "correct": correct,
+            "wrong": wrong,
             "show_answer": True,
             "user_answer": user_answer,
         }
@@ -429,15 +518,77 @@ def grade_quiz_answer(
     word_id: int = Form(...),
     chapter_id: int = Form(...),
     count: int = Form(10),
+    word_ids: str = Form(...),
+    current_index: int = Form(0),
+    done: int = Form(0),
+    correct: int = Form(0),
+    wrong: int = Form(0),
     is_correct: bool = Form(...),
     db: Session = Depends(get_db)
 ):
     word = crud.update_review_result(db, word_id, is_correct)
+    selected_word_ids = parse_word_ids(word_ids)
 
     if word is None:
         raise HTTPException(status_code=404, detail="Word not found")
 
+    done += 1
+    if is_correct:
+        correct += 1
+    else:
+        wrong += 1
+
+    next_index = max(current_index, 0) + 1
+    query = {
+        "chapter_id": chapter_id,
+        "count": count,
+        "word_ids": word_ids,
+        "current_index": next_index,
+        "done": done,
+        "correct": correct,
+        "wrong": wrong,
+    }
+
+    if next_index >= len(selected_word_ids):
+        return RedirectResponse(
+            url=f"/quiz-result?{urlencode(query)}",
+            status_code=303
+        )
+
     return RedirectResponse(
-        url=f"/quiz-page?chapter_id={chapter_id}&count={count}",
+        url=f"/quiz-page?{urlencode(query)}",
         status_code=303
+    )
+
+
+@app.get("/quiz-result")
+def quiz_result_page(
+    request: Request,
+    chapter_id: int,
+    count: int = 10,
+    word_ids: str = "",
+    done: int = 0,
+    correct: int = 0,
+    wrong: int = 0,
+    db: Session = Depends(get_db)
+):
+    chapter = crud.get_chapter(db, chapter_id)
+
+    if chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    selected_word_ids = parse_word_ids(word_ids)
+
+    return templates.TemplateResponse(
+        name="quiz_result.html",
+        request=request,
+        context={
+            "chapter": chapter,
+            "count": count,
+            "total": len(selected_word_ids),
+            "done": done,
+            "correct": correct,
+            "wrong": wrong,
+            "word_ids": word_ids,
+        }
     )

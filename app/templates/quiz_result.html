@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>複習結果 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+            --accent-dark: #1d4ed8;
+            --success: #197a43;
+            --danger: #b42318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 22px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 18px 0;
+        }
+
+        .stat {
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #ffffff;
+            text-align: center;
+        }
+
+        .stat strong {
+            display: block;
+            color: var(--text);
+            font-size: 28px;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .button-link {
+            display: inline-block;
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--accent);
+            border-radius: 6px;
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .button-link:hover {
+            background: var(--accent-dark);
+        }
+
+        .secondary {
+            border-color: var(--line);
+            background: #ffffff;
+            color: var(--text);
+        }
+
+        @media (max-width: 560px) {
+            .stats,
+            .actions {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回到首頁</a></p>
+
+    <section class="panel">
+        <h1>這輪複習完成了</h1>
+        <p class="muted">{{ chapter.book.name }} - {{ chapter.name }}</p>
+
+        <div class="stats">
+            <div class="stat">
+                <strong>{{ done }}</strong>
+                已完成
+            </div>
+            <div class="stat">
+                <strong>{{ correct }}</strong>
+                答對
+            </div>
+            <div class="stat">
+                <strong>{{ wrong }}</strong>
+                答錯
+            </div>
+        </div>
+
+        <p class="muted">本輪固定題組共 {{ total }} 題。</p>
+
+        <div class="actions">
+            <a class="button-link" href="/quiz-page?chapter_id={{ chapter.id }}&count={{ count }}">再複習一輪</a>
+            <a class="button-link secondary" href="/library">前往單字庫</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>
