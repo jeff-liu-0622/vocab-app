@@ -20,6 +20,32 @@ def get_book(db: Session, book_id: int):
     return db.query(models.Book).filter(models.Book.id == book_id).first()
 
 
+def update_book(db: Session, book_id: int, book_data: schemas.BookCreate):
+    book = get_book(db, book_id)
+
+    if book is None:
+        return None
+
+    book.name = book_data.name
+    db.commit()
+    db.refresh(book)
+    return book
+
+
+def delete_book_if_empty(db: Session, book_id: int):
+    book = get_book(db, book_id)
+
+    if book is None:
+        return None, "not_found"
+
+    if book.chapters:
+        return None, "not_empty"
+
+    db.delete(book)
+    db.commit()
+    return book, None
+
+
 def create_chapter(db: Session, chapter_data: schemas.ChapterCreate):
     db_chapter = models.Chapter(**chapter_data.model_dump())
     db.add(db_chapter)
@@ -34,6 +60,33 @@ def get_chapters(db: Session):
 
 def get_chapter(db: Session, chapter_id: int):
     return db.query(models.Chapter).filter(models.Chapter.id == chapter_id).first()
+
+
+def update_chapter(db: Session, chapter_id: int, chapter_data: schemas.ChapterCreate):
+    chapter = get_chapter(db, chapter_id)
+
+    if chapter is None:
+        return None
+
+    chapter.name = chapter_data.name
+    chapter.book_id = chapter_data.book_id
+    db.commit()
+    db.refresh(chapter)
+    return chapter
+
+
+def delete_chapter_if_empty(db: Session, chapter_id: int):
+    chapter = get_chapter(db, chapter_id)
+
+    if chapter is None:
+        return None, "not_found"
+
+    if chapter.words:
+        return None, "not_empty"
+
+    db.delete(chapter)
+    db.commit()
+    return chapter, None
 
 
 def get_word_by_text(db: Session, word_text: str):

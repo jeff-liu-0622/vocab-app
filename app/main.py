@@ -85,6 +85,7 @@ def home(
     request: Request,
     selected_chapter_id: Optional[int] = None,
     error: Optional[str] = None,
+    management_error: Optional[str] = None,
     added: Optional[int] = None,
     skipped: Optional[int] = None,
     failed: Optional[str] = None,
@@ -105,6 +106,7 @@ def home(
             "stats": stats,
             "selected_chapter_id": selected_chapter_id,
             "error": error,
+            "management_error": management_error,
             "added": added,
             "skipped": skipped,
             "failed": failed,
@@ -113,7 +115,11 @@ def home(
 
 
 @app.get("/library")
-def library_page(request: Request, db: Session = Depends(get_db)):
+def library_page(
+    request: Request,
+    management_error: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
     books = crud.get_books(db)
 
     return templates.TemplateResponse(
@@ -121,6 +127,7 @@ def library_page(request: Request, db: Session = Depends(get_db)):
         request=request,
         context={
             "books": books,
+            "management_error": management_error,
         }
     )
 
@@ -260,6 +267,70 @@ def create_book_from_web(
     return RedirectResponse(url="/", status_code=303)
 
 
+@app.get("/books/{book_id}/edit")
+def edit_book_page(
+    request: Request,
+    book_id: int,
+    redirect_to: str = "/",
+    db: Session = Depends(get_db)
+):
+    book = crud.get_book(db, book_id)
+
+    if book is None:
+        raise HTTPException(status_code=404, detail="Book not found")
+
+    return templates.TemplateResponse(
+        name="edit_book.html",
+        request=request,
+        context={
+            "book": book,
+            "redirect_to": redirect_to,
+        }
+    )
+
+
+@app.post("/web/books/update")
+def update_book_from_web(
+    book_id: int = Form(...),
+    name: str = Form(...),
+    redirect_to: str = Form("/"),
+    db: Session = Depends(get_db)
+):
+    book_data = schemas.BookCreate(name=name)
+    updated_book = crud.update_book(db, book_id, book_data)
+
+    if updated_book is None:
+        raise HTTPException(status_code=404, detail="Book not found")
+
+    if redirect_to not in {"/", "/library"}:
+        redirect_to = "/"
+
+    return RedirectResponse(url=redirect_to, status_code=303)
+
+
+@app.post("/web/books/delete")
+def delete_book_from_web(
+    book_id: int = Form(...),
+    redirect_to: str = Form("/"),
+    db: Session = Depends(get_db)
+):
+    deleted_book, delete_error = crud.delete_book_if_empty(db, book_id)
+
+    if delete_error == "not_found":
+        raise HTTPException(status_code=404, detail="Book not found")
+
+    if redirect_to not in {"/", "/library"}:
+        redirect_to = "/"
+
+    if delete_error == "not_empty":
+        return RedirectResponse(
+            url=f"{redirect_to}?management_error=book_not_empty",
+            status_code=303
+        )
+
+    return RedirectResponse(url=redirect_to, status_code=303)
+
+
 @app.post("/web/chapters")
 def create_chapter_from_web(
     name: str = Form(...),
@@ -274,6 +345,77 @@ def create_chapter_from_web(
     crud.create_chapter(db, chapter_data)
 
     return RedirectResponse(url="/", status_code=303)
+
+
+@app.get("/chapters/{chapter_id}/edit")
+def edit_chapter_page(
+    request: Request,
+    chapter_id: int,
+    redirect_to: str = "/",
+    db: Session = Depends(get_db)
+):
+    chapter = crud.get_chapter(db, chapter_id)
+    books = crud.get_books(db)
+
+    if chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    return templates.TemplateResponse(
+        name="edit_chapter.html",
+        request=request,
+        context={
+            "chapter": chapter,
+            "books": books,
+            "redirect_to": redirect_to,
+        }
+    )
+
+
+@app.post("/web/chapters/update")
+def update_chapter_from_web(
+    chapter_id: int = Form(...),
+    name: str = Form(...),
+    book_id: int = Form(...),
+    redirect_to: str = Form("/"),
+    db: Session = Depends(get_db)
+):
+    book = crud.get_book(db, book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail="Book not found")
+
+    chapter_data = schemas.ChapterCreate(name=name, book_id=book_id)
+    updated_chapter = crud.update_chapter(db, chapter_id, chapter_data)
+
+    if updated_chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    if redirect_to not in {"/", "/library"}:
+        redirect_to = "/"
+
+    return RedirectResponse(url=redirect_to, status_code=303)
+
+
+@app.post("/web/chapters/delete")
+def delete_chapter_from_web(
+    chapter_id: int = Form(...),
+    redirect_to: str = Form("/"),
+    db: Session = Depends(get_db)
+):
+    deleted_chapter, delete_error = crud.delete_chapter_if_empty(db, chapter_id)
+
+    if delete_error == "not_found":
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    if redirect_to not in {"/", "/library"}:
+        redirect_to = "/"
+
+    if delete_error == "not_empty":
+        return RedirectResponse(
+            url=f"{redirect_to}?management_error=chapter_not_empty",
+            status_code=303
+        )
+
+    return RedirectResponse(url=redirect_to, status_code=303)
 
 
 @app.post("/web/quick-add-preview")

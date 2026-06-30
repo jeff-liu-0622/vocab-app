@@ -94,6 +94,32 @@
             background: var(--danger);
         }
 
+        .notice {
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+            background: #fef3f2;
+            border: 1px solid #fecdca;
+            color: var(--danger);
+        }
+
+        .summary-edit {
+            width: auto;
+            margin-left: 8px;
+            padding: 4px 8px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #ffffff;
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .summary-edit:hover {
+            background: #f8fafc;
+        }
+
         .library-list,
         .chapter-list,
         .word-list {
@@ -222,17 +248,27 @@
         <a class="button-link" href="/">回首頁</a>
     </header>
 
+    {% if management_error == "book_not_empty" %}
+        <div class="notice">這個單字本底下還有章節，不能刪除。</div>
+    {% elif management_error == "chapter_not_empty" %}
+        <div class="notice">這個章節底下還有單字，不能刪除。</div>
+    {% endif %}
+
     <div class="library-list">
         {% for book in books %}
             <details>
-                <summary>{{ book.name }}</summary>
+                <summary>
+                    <span>{{ book.name }}</span>
+                    <a class="summary-edit" href="/books/{{ book.id }}/edit?redirect_to=/library">編輯 Book</a>
+                </summary>
                 <div class="details-body">
                     <div class="chapter-list">
                         {% for chapter in book.chapters %}
                             <details>
                                 <summary>
-                                    {{ chapter.name }}
+                                    <span>{{ chapter.name }}</span>
                                     <span class="count-badge">{{ chapter.words|length }}</span>
+                                    <a class="summary-edit" href="/chapters/{{ chapter.id }}/edit?redirect_to=/library">編輯 Chapter</a>
                                 </summary>
                                 <div class="details-body">
                                     {% if chapter.words|length == 0 %}

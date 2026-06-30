@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>編輯單字本 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+            --danger: #b42318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 22px;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        label {
+            display: block;
+            margin: 12px 0 4px;
+            font-weight: 700;
+        }
+
+        input, button {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            font: inherit;
+        }
+
+        button {
+            margin-top: 16px;
+            border-color: var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button.danger {
+            border-color: var(--danger);
+            background: var(--danger);
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="{{ redirect_to }}">返回</a></p>
+
+    <section class="panel">
+        <h1>編輯單字本</h1>
+
+        <form method="post" action="/web/books/update">
+            <input type="hidden" name="book_id" value="{{ book.id }}">
+            <input type="hidden" name="redirect_to" value="{{ redirect_to }}">
+
+            <label>單字本名稱</label>
+            <input type="text" name="name" value="{{ book.name }}" required>
+
+            <button type="submit">儲存變更</button>
+        </form>
+
+        <form method="post" action="/web/books/delete" onsubmit="return confirm('確定要刪除這個單字本嗎？只有底下沒有章節時才會刪除。');">
+            <input type="hidden" name="book_id" value="{{ book.id }}">
+            <input type="hidden" name="redirect_to" value="{{ redirect_to }}">
+            <button type="submit" class="danger">刪除單字本</button>
+        </form>
+
+        <p class="muted">只有底下沒有任何章節的單字本可以刪除。</p>
+    </section>
+</main>
+</body>
+</html>

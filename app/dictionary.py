@@ -36,12 +36,49 @@ def lookup_cambridge(word: str) -> dict:
     headword_el = soup.select_one(".hw.dhw")
     pos_el = soup.select_one(".pos.dpos")
     phonetic_el = soup.select_one(".ipa.dipa")
-    translation_el = soup.select_one(".trans.dtrans.dtrans-se")
+    def_blocks = soup.select(".def-block.ddef_block")
+    translations = []
+    seen_translations = set()
+
+    def is_example_translation(el) -> bool:
+        return bool(
+            el.find_parent(class_="examp")
+            or el.find_parent(class_="dexamp")
+        )
+
+    for def_block in def_blocks:
+        translation_el = def_block.select_one(".ddef_h .trans.dtrans.dtrans-se")
+
+        if translation_el and is_example_translation(translation_el):
+            translation_el = None
+
+        if translation_el is None:
+            for candidate_el in def_block.select(".def-body .trans.dtrans.dtrans-se"):
+                if not is_example_translation(candidate_el):
+                    translation_el = candidate_el
+                    break
+
+        if translation_el is None:
+            continue
+
+        translation = translation_el.get_text(" ", strip=True)
+        normalized_translation = " ".join(translation.split())
+        if normalized_translation and normalized_translation not in seen_translations:
+            translations.append(normalized_translation)
+            seen_translations.add(normalized_translation)
+
+        if len(translations) >= 5:
+            break
+
+    chinese_meaning = "\n".join(
+        f"{index}. {translation}"
+        for index, translation in enumerate(translations, start=1)
+    )
 
     return {
         "word": headword_el.get_text(" ", strip=True) if headword_el else clean_word,
         "part_of_speech": pos_el.get_text(" ", strip=True) if pos_el else None,
-        "chinese_meaning": translation_el.get_text(" ", strip=True) if translation_el else None,
+        "chinese_meaning": chinese_meaning or None,
         "phonetic": phonetic_el.get_text(" ", strip=True) if phonetic_el else None,
         "source_url": url,
     }

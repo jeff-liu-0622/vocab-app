@@ -203,6 +203,27 @@
             background: #f0f2f5;
         }
 
+        .inline-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .inline-actions a,
+        .inline-actions form {
+            flex: 1 1 120px;
+        }
+
+        .inline-actions button,
+        .inline-actions .button-link {
+            margin-top: 0;
+        }
+
+        button.danger {
+            border-color: var(--danger);
+            background: var(--danger);
+        }
+
         @media (max-width: 760px) {
             .grid {
                 grid-template-columns: 1fr;
@@ -242,6 +263,16 @@
         </div>
     {% endif %}
 
+    {% if management_error == "book_not_empty" %}
+        <div class="notice error">
+            這個單字本底下還有章節，不能刪除。
+        </div>
+    {% elif management_error == "chapter_not_empty" %}
+        <div class="notice error">
+            這個章節底下還有單字，不能刪除。
+        </div>
+    {% endif %}
+
     <section class="grid">
         <details class="panel">
             <summary>建立分類</summary>
@@ -270,6 +301,84 @@
 
                     <button type="submit" {% if not books %}disabled{% endif %}>新增章節</button>
                 </form>
+            </div>
+        </details>
+    </section>
+
+    <section class="grid">
+        <details class="panel">
+            <summary>管理單字本</summary>
+            <div class="panel-body">
+                {% if not books %}
+                    <p class="muted">目前還沒有單字本。</p>
+                {% else %}
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>單字本</th>
+                            <th>章節數</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for book in books %}
+                            <tr>
+                                <td>{{ book.name }}</td>
+                                <td>{{ book.chapters|length }}</td>
+                                <td>
+                                    <div class="inline-actions">
+                                        <a class="button-link" href="/books/{{ book.id }}/edit?redirect_to=/">編輯</a>
+                                        <form method="post" action="/web/books/delete" onsubmit="return confirm('確定要刪除這個單字本嗎？只有底下沒有章節時才會刪除。');">
+                                            <input type="hidden" name="book_id" value="{{ book.id }}">
+                                            <input type="hidden" name="redirect_to" value="/">
+                                            <button type="submit" class="danger">刪除</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+            </div>
+        </details>
+
+        <details class="panel">
+            <summary>管理章節</summary>
+            <div class="panel-body">
+                {% if not chapters %}
+                    <p class="muted">目前還沒有章節。</p>
+                {% else %}
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>單字本</th>
+                            <th>章節</th>
+                            <th>單字數</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for chapter in chapters %}
+                            <tr>
+                                <td>{{ chapter.book.name }}</td>
+                                <td>{{ chapter.name }}</td>
+                                <td>{{ chapter.words|length }}</td>
+                                <td>
+                                    <div class="inline-actions">
+                                        <a class="button-link" href="/chapters/{{ chapter.id }}/edit?redirect_to=/">編輯</a>
+                                        <form method="post" action="/web/chapters/delete" onsubmit="return confirm('確定要刪除這個章節嗎？只有底下沒有單字時才會刪除。');">
+                                            <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
+                                            <input type="hidden" name="redirect_to" value="/">
+                                            <button type="submit" class="danger">刪除</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
             </div>
         </details>
     </section>
