@@ -197,10 +197,14 @@
                         <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
                         <input type="hidden" name="count" value="{{ count }}">
                         <input type="hidden" name="word_ids" value="{{ word_ids }}">
+                        {% if session_id %}
+                            <input type="hidden" name="session_id" value="{{ session_id }}">
+                        {% endif %}
                         <input type="hidden" name="current_index" value="{{ current_index }}">
                         <input type="hidden" name="done" value="{{ done }}">
                         <input type="hidden" name="correct" value="{{ correct }}">
                         <input type="hidden" name="wrong" value="{{ wrong }}">
+                        <input type="hidden" name="user_answer" value="{{ user_answer }}">
                         <input type="hidden" name="is_correct" value="true">
                         <button type="submit" class="correct">我答對了</button>
                     </form>
@@ -210,10 +214,14 @@
                         <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
                         <input type="hidden" name="count" value="{{ count }}">
                         <input type="hidden" name="word_ids" value="{{ word_ids }}">
+                        {% if session_id %}
+                            <input type="hidden" name="session_id" value="{{ session_id }}">
+                        {% endif %}
                         <input type="hidden" name="current_index" value="{{ current_index }}">
                         <input type="hidden" name="done" value="{{ done }}">
                         <input type="hidden" name="correct" value="{{ correct }}">
                         <input type="hidden" name="wrong" value="{{ wrong }}">
+                        <input type="hidden" name="user_answer" value="{{ user_answer }}">
                         <input type="hidden" name="is_correct" value="false">
                         <button type="submit" class="wrong">我答錯了</button>
                     </form>
@@ -223,6 +231,9 @@
                     <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
                     <input type="hidden" name="count" value="{{ count }}">
                     <input type="hidden" name="word_ids" value="{{ word_ids }}">
+                    {% if session_id %}
+                        <input type="hidden" name="session_id" value="{{ session_id }}">
+                    {% endif %}
                     <input type="hidden" name="current_index" value="{{ current_index }}">
                     <input type="hidden" name="done" value="{{ done }}">
                     <input type="hidden" name="correct" value="{{ correct }}">

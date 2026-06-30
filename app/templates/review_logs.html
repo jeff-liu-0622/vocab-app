@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>複習紀錄 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+            --success: #197a43;
+            --danger: #b42318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 980px;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            border-bottom: 1px solid var(--line);
+            padding: 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f0f2f5;
+            white-space: nowrap;
+        }
+
+        .result {
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .correct {
+            color: var(--success);
+        }
+
+        .wrong {
+            color: var(--danger);
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+
+    <section class="panel">
+        <h1>複習紀錄</h1>
+        <p class="muted">最近 50 筆答題複習結果。</p>
+
+        {% if not review_logs %}
+            <p>目前還沒有複習紀錄。</p>
+        {% else %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>時間</th>
+                        <th>Book</th>
+                        <th>Chapter</th>
+                        <th>單字</th>
+                        <th>我的答案</th>
+                        <th>標準中文意思</th>
+                        <th>結果</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for log in review_logs %}
+                        <tr>
+                            <td>{{ log.reviewed_at }}</td>
+                            <td>{{ log.chapter.book.name if log.chapter and log.chapter.book else "未分類" }}</td>
+                            <td>{{ log.chapter.name if log.chapter else "未分類" }}</td>
+                            <td>{{ log.word.word if log.word else "已刪除" }}</td>
+                            <td>{{ log.user_answer or "未填" }}</td>
+                            <td>{{ log.correct_answer or "未填" }}</td>
+                            <td>
+                                {% if log.is_correct %}
+                                    <span class="result correct">答對</span>
+                                {% else %}
+                                    <span class="result wrong">答錯</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

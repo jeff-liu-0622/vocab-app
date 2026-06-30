@@ -236,6 +236,7 @@
     <header>
         <h1>Vocab App</h1>
         <p class="muted">整理教材單字、快速查字典，並用熟悉度安排複習。</p>
+        <a class="button-link" href="/review-sessions">查看複習紀錄</a>
     </header>
 
     {% if error == "word_not_found" %}
@@ -402,7 +403,7 @@
                     <input type="text" name="word" placeholder="abandon" required autofocus>
 
                     <label>初始熟悉度 0-5</label>
-                    <input type="number" name="familiarity" value="0" min="0" max="5">
+                    <input type="number" name="familiarity" value="0" min="0" max="5" step="0.1">
 
                     <button type="submit" {% if not chapters %}disabled{% endif %}>查字典並預覽</button>
                 </form>
@@ -427,7 +428,7 @@
                     <textarea name="words_text" rows="8" placeholder="abandon 0&#10;conduct 2&#10;significant&#10;empirical, 3" required></textarea>
 
                     <label>初始熟悉度 0-5</label>
-                    <input type="number" name="familiarity" value="0" min="0" max="5">
+                    <input type="number" name="familiarity" value="0" min="0" max="5" step="0.1">
 
                     <button type="submit" {% if not chapters %}disabled{% endif %}>批次查字典並預覽</button>
                 </form>
@@ -460,7 +461,7 @@
                     </select>
 
                     <label>熟悉度 0-5</label>
-                    <input type="number" name="familiarity" value="0" min="0" max="5">
+                    <input type="number" name="familiarity" value="0" min="0" max="5" step="0.1">
 
                     <button type="submit" {% if not chapters %}disabled{% endif %}>新增單字</button>
                 </form>
@@ -509,7 +510,7 @@
                             <td>{{ item.book_name }}</td>
                             <td>{{ item.chapter_name }}</td>
                             <td>{{ item.word_count }}</td>
-                            <td>{{ item.average_familiarity }}</td>
+                            <td>{{ "%.1f"|format(item.average_familiarity) }}</td>
                             <td>{{ item.weak_word_count }} / {{ "%.0f"|format(item.weak_ratio * 100) }}%</td>
                         </tr>
                     {% endfor %}

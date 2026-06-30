@@ -35,7 +35,7 @@ class WordCreate(BaseModel):
     chinese_meaning: Optional[str] = None
     phonetic: Optional[str] = None
     source_url: Optional[str] = None
-    familiarity: int = 0
+    familiarity: float = 0.0
     chapter_id: Optional[int] = None
 
 
@@ -46,7 +46,7 @@ class WordRead(BaseModel):
     chinese_meaning: Optional[str]
     phonetic: Optional[str]
     source_url: Optional[str]
-    familiarity: int
+    familiarity: float
     correct_count: int
     wrong_count: int
     created_at: datetime
@@ -58,6 +58,35 @@ class WordRead(BaseModel):
 class ReviewAnswer(BaseModel):
     word_id: int
     is_correct: bool
+
+
+class ReviewLogRead(BaseModel):
+    id: int
+    session_id: Optional[int]
+    word_id: int
+    chapter_id: int
+    user_answer: Optional[str]
+    correct_answer: Optional[str]
+    is_correct: bool
+    reviewed_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ReviewSessionRead(BaseModel):
+    id: int
+    chapter_id: int
+    started_at: datetime
+    completed_at: Optional[datetime]
+    total_count: int
+    correct_count: int
+    wrong_count: int
+    selected_word_ids: Optional[str]
+
+    class Config:
+        from_attributes = True
+
 
 class MixedReviewSource(BaseModel):
     chapter_id: int

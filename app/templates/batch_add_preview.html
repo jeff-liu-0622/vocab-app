@@ -59,7 +59,7 @@
 
         table {
             width: 100%;
-            min-width: 1120px;
+            min-width: 1160px;
             border-collapse: collapse;
             font-size: 14px;
         }
@@ -73,6 +73,7 @@
 
         th {
             background: #f0f2f5;
+            white-space: nowrap;
         }
 
         input, select, textarea, button {
@@ -88,17 +89,61 @@
         }
 
         textarea {
-            min-height: 72px;
+            min-height: 96px;
             resize: vertical;
         }
 
-        button {
+        .word-cell {
+            min-width: 140px;
+        }
+
+        .meaning-cell {
+            min-width: 280px;
+        }
+
+        .source-cell {
+            min-width: 220px;
+        }
+
+        .source-cell input {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            max-width: 520px;
             margin-top: 16px;
-            border-color: var(--accent);
-            background: var(--accent);
-            color: #ffffff;
+        }
+
+        button, .cancel-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 42px;
+            border-radius: 6px;
             font-weight: 700;
             cursor: pointer;
+        }
+
+        button {
+            border: 1px solid var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+        }
+
+        .cancel-link {
+            border: 1px solid var(--line);
+            background: #ffffff;
+            color: var(--text);
+        }
+
+        @media (max-width: 640px) {
+            .actions {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
@@ -108,7 +153,7 @@
 
     <section class="panel">
         <h1>批次新增預覽</h1>
-        <p class="muted">請確認每列資料。查不到的單字預設不勾選，你可以補資料後勾選加入。</p>
+        <p class="muted">可以直接修改每個單字的中文意思，刪掉不想背的義項；查不到中文意思的單字也可以手動補上後加入。</p>
 
         {% if not rows %}
             <p>沒有可預覽的單字。</p>
@@ -119,13 +164,13 @@
                         <thead>
                         <tr>
                             <th>加入</th>
-                            <th>單字</th>
-                            <th>詞性</th>
+                            <th>英文單字</th>
                             <th>中文意思</th>
+                            <th>詞性</th>
                             <th>音標</th>
-                            <th>來源</th>
                             <th>熟悉度</th>
                             <th>章節</th>
+                            <th>來源網址</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -134,23 +179,20 @@
                                 <td>
                                     <input type="checkbox" name="include_row" value="{{ loop.index0 }}" {% if row.include %}checked{% endif %}>
                                 </td>
-                                <td>
+                                <td class="word-cell">
                                     <input type="text" name="word" value="{{ row.word or '' }}" required>
+                                </td>
+                                <td class="meaning-cell">
+                                    <textarea name="chinese_meaning" rows="4">{{ row.chinese_meaning or '' }}</textarea>
                                 </td>
                                 <td>
                                     <input type="text" name="part_of_speech" value="{{ row.part_of_speech or '' }}">
                                 </td>
                                 <td>
-                                    <input type="text" name="chinese_meaning" value="{{ row.chinese_meaning or '' }}">
-                                </td>
-                                <td>
                                     <input type="text" name="phonetic" value="{{ row.phonetic or '' }}">
                                 </td>
                                 <td>
-                                    <input type="text" name="source_url" value="{{ row.source_url or '' }}">
-                                </td>
-                                <td>
-                                    <input type="number" name="familiarity" value="{{ row.familiarity }}" min="0" max="5">
+                                    <input type="number" name="familiarity" value="{{ row.familiarity }}" min="0" max="5" step="0.1">
                                 </td>
                                 <td>
                                     <select name="chapter_id" required>
@@ -161,13 +203,19 @@
                                         {% endfor %}
                                     </select>
                                 </td>
+                                <td class="source-cell">
+                                    <input type="url" name="source_url" value="{{ row.source_url or '' }}">
+                                </td>
                             </tr>
                         {% endfor %}
                         </tbody>
                     </table>
                 </div>
 
-                <button type="submit">確認批次加入</button>
+                <div class="actions">
+                    <button type="submit">確認批次加入</button>
+                    <a class="cancel-link" href="/">取消，回首頁</a>
+                </div>
             </form>
         {% endif %}
     </section>

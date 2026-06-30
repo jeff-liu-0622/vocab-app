@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>複習紀錄 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+            --success: #197a43;
+            --danger: #b42318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 1040px;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            border-bottom: 1px solid var(--line);
+            padding: 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f0f2f5;
+            white-space: nowrap;
+        }
+
+        .button-link {
+            display: inline-block;
+            padding: 7px 10px;
+            border: 1px solid var(--accent);
+            border-radius: 6px;
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+
+    <section class="panel">
+        <h1>複習紀錄</h1>
+        <p class="muted">最近 50 次測驗，每一列是一輪複習。</p>
+
+        {% if not review_sessions %}
+            <p>目前還沒有複習紀錄。</p>
+        {% else %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>開始時間</th>
+                        <th>完成時間</th>
+                        <th>Book</th>
+                        <th>Chapter</th>
+                        <th>題數</th>
+                        <th>答對</th>
+                        <th>答錯</th>
+                        <th>正確率</th>
+                        <th>詳情</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for session in review_sessions %}
+                        {% set answered_count = session.correct_count + session.wrong_count %}
+                        <tr>
+                            <td>{{ session.started_at }}</td>
+                            <td>{{ session.completed_at or "尚未完成" }}</td>
+                            <td>{{ session.chapter.book.name if session.chapter and session.chapter.book else "未分類" }}</td>
+                            <td>{{ session.chapter.name if session.chapter else "未分類" }}</td>
+                            <td>{{ session.total_count }}</td>
+                            <td>{{ session.correct_count }}</td>
+                            <td>{{ session.wrong_count }}</td>
+                            <td>
+                                {% if answered_count > 0 %}
+                                    {{ "%.0f"|format(session.correct_count / answered_count * 100) }}%
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td><a class="button-link" href="/review-sessions/{{ session.id }}">查看詳情</a></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

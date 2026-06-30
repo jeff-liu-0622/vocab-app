@@ -140,6 +140,9 @@
         <p class="muted">本輪固定題組共 {{ total }} 題。</p>
 
         <div class="actions">
+            {% if session_id %}
+                <a class="button-link secondary" href="/review-sessions/{{ session_id }}">查看本次複習紀錄</a>
+            {% endif %}
             <a class="button-link" href="/quiz-page?chapter_id={{ chapter.id }}&count={{ count }}">再複習一輪</a>
             <a class="button-link secondary" href="/library">前往單字庫</a>
         </div>

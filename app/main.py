@@ -30,11 +30,11 @@ def parse_word_ids(word_ids: str) -> list[int]:
     return ids
 
 
-def clamp_familiarity(value: int) -> int:
-    return max(0, min(value, 5))
+def clamp_familiarity(value: float) -> float:
+    return round(max(0.0, min(float(value), 5.0)), 1)
 
 
-def parse_batch_words(words_text: str, default_familiarity: int) -> list[tuple[str, int]]:
+def parse_batch_words(words_text: str, default_familiarity: float) -> list[tuple[str, float]]:
     default_familiarity = clamp_familiarity(default_familiarity)
     parsed_words = []
 
@@ -43,13 +43,13 @@ def parse_batch_words(words_text: str, default_familiarity: int) -> list[tuple[s
         if not clean_line:
             continue
 
-        match = re.match(r"^(?P<word>.+?)(?:,|\s+)\s*(?P<familiarity>-?\d+)\s*$", clean_line)
+        match = re.match(r"^(?P<word>.+?)(?:,|\s+)\s*(?P<familiarity>-?\d+(?:\.\d+)?)\s*$", clean_line)
         if match:
             word = match.group("word").strip().rstrip(",").strip()
             if word:
                 parsed_words.append((
                     word,
-                    clamp_familiarity(int(match.group("familiarity"))),
+                    clamp_familiarity(float(match.group("familiarity"))),
                 ))
             continue
 
@@ -67,7 +67,7 @@ def build_word_create_from_form(
     chinese_meaning: str,
     phonetic: str,
     source_url: str,
-    familiarity: int,
+    familiarity: float,
     chapter_id: int,
 ) -> schemas.WordCreate:
     return schemas.WordCreate(
@@ -128,6 +128,52 @@ def library_page(
         context={
             "books": books,
             "management_error": management_error,
+        }
+    )
+
+
+@app.get("/review-logs")
+def review_logs_page(
+    request: Request
+):
+    return RedirectResponse(url="/review-sessions", status_code=303)
+
+
+@app.get("/review-sessions")
+def review_sessions_page(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    review_sessions = crud.get_recent_review_sessions(db, limit=50)
+
+    return templates.TemplateResponse(
+        name="review_sessions.html",
+        request=request,
+        context={
+            "review_sessions": review_sessions,
+        }
+    )
+
+
+@app.get("/review-sessions/{session_id}")
+def review_session_detail_page(
+    request: Request,
+    session_id: int,
+    db: Session = Depends(get_db)
+):
+    review_session = crud.get_review_session(db, session_id)
+
+    if review_session is None:
+        raise HTTPException(status_code=404, detail="Review session not found")
+
+    review_logs = crud.get_review_logs_by_session(db, session_id)
+
+    return templates.TemplateResponse(
+        name="review_session_detail.html",
+        request=request,
+        context={
+            "review_session": review_session,
+            "review_logs": review_logs,
         }
     )
 
@@ -239,7 +285,7 @@ def create_word_from_web(
     part_of_speech: str = Form(""),
     phonetic: str = Form(""),
     chapter_id: int = Form(...),
-    familiarity: int = Form(0),
+    familiarity: float = Form(0.0),
     db: Session = Depends(get_db)
 ):
     word_data = schemas.WordCreate(
@@ -423,7 +469,7 @@ def quick_add_word_preview(
     request: Request,
     word: str = Form(...),
     chapter_id: int = Form(...),
-    familiarity: int = Form(0),
+    familiarity: float = Form(0.0),
     db: Session = Depends(get_db)
 ):
     chapter = crud.get_chapter(db, chapter_id)
@@ -454,7 +500,7 @@ def quick_add_word_confirm(
     chinese_meaning: str = Form(""),
     phonetic: str = Form(""),
     source_url: str = Form(""),
-    familiarity: int = Form(0),
+    familiarity: float = Form(0.0),
     chapter_id: int = Form(...),
     db: Session = Depends(get_db)
 ):
@@ -485,7 +531,7 @@ def quick_add_word_confirm(
 def quick_add_word_from_web(
     word: str = Form(...),
     chapter_id: int = Form(...),
-    familiarity: int = Form(0),
+    familiarity: float = Form(0.0),
     db: Session = Depends(get_db)
 ):
     chapter = crud.get_chapter(db, chapter_id)
@@ -547,7 +593,7 @@ def batch_add_words_preview(
     request: Request,
     words_text: str = Form(...),
     chapter_id: int = Form(...),
-    familiarity: int = Form(0),
+    familiarity: float = Form(0.0),
     db: Session = Depends(get_db)
 ):
     chapter = crud.get_chapter(db, chapter_id)
@@ -584,7 +630,7 @@ def batch_add_words_confirm(
     chinese_meaning: list[str] = Form(default=[]),
     phonetic: list[str] = Form(default=[]),
     source_url: list[str] = Form(default=[]),
-    familiarity: list[int] = Form(default=[]),
+    familiarity: list[float] = Form(default=[]),
     chapter_id: list[int] = Form(default=[]),
     db: Session = Depends(get_db)
 ):
@@ -650,7 +696,7 @@ def batch_add_words_confirm(
 def batch_add_words_from_web(
     words_text: str = Form(...),
     chapter_id: int = Form(...),
-    familiarity: int = Form(0),
+    familiarity: float = Form(0.0),
     db: Session = Depends(get_db)
 ):
     chapter = crud.get_chapter(db, chapter_id)
@@ -731,7 +777,7 @@ def update_word_from_web(
     phonetic: str = Form(""),
     source_url: str = Form(""),
     chapter_id: int = Form(...),
-    familiarity: int = Form(0),
+    familiarity: float = Form(0.0),
     db: Session = Depends(get_db)
 ):
     word_data = schemas.WordCreate(
@@ -756,6 +802,7 @@ def quiz_page(
     chapter_id: int,
     count: int = 10,
     word_ids: str = "",
+    session_id: Optional[int] = None,
     current_index: int = 0,
     done: int = 0,
     correct: int = 0,
@@ -768,14 +815,42 @@ def quiz_page(
         raise HTTPException(status_code=404, detail="Chapter not found")
 
     selected_word_ids = parse_word_ids(word_ids)
+    is_new_quiz_session = done == 0 and not selected_word_ids and session_id is None
 
     if not selected_word_ids:
-        review_words = crud.get_review_words_by_chapter(db, chapter_id, count)
-        if review_words is None:
-            raise HTTPException(status_code=404, detail="Chapter not found")
-        selected_word_ids = parse_word_ids(
-            ",".join(str(word.id) for word in review_words)
-        )
+        if session_id is not None:
+            review_session = crud.get_review_session(db, session_id)
+            if review_session is not None:
+                selected_word_ids = parse_word_ids(review_session.selected_word_ids or "")
+
+        if not selected_word_ids:
+            review_words = crud.get_review_words_by_chapter(db, chapter_id, count)
+            if review_words is None:
+                raise HTTPException(status_code=404, detail="Chapter not found")
+            selected_word_ids = parse_word_ids(
+                ",".join(str(word.id) for word in review_words)
+            )
+
+        if is_new_quiz_session and selected_word_ids:
+            selected_word_ids_text = ",".join(str(word_id) for word_id in selected_word_ids)
+            review_session = crud.create_review_session(
+                db=db,
+                chapter_id=chapter_id,
+                total_count=len(selected_word_ids),
+                selected_word_ids=selected_word_ids_text,
+            )
+            crud.apply_unselected_decay(db, chapter_id, selected_word_ids)
+            query = {
+                "chapter_id": chapter_id,
+                "count": count,
+                "word_ids": selected_word_ids_text,
+                "session_id": review_session.id,
+                "current_index": 0,
+                "done": 0,
+                "correct": 0,
+                "wrong": 0,
+            }
+            return RedirectResponse(url=f"/quiz-page?{urlencode(query)}", status_code=303)
 
     total = len(selected_word_ids)
     current_index = max(current_index, 0)
@@ -792,6 +867,7 @@ def quiz_page(
                 "correct": correct,
                 "wrong": wrong,
                 "word_ids": ",".join(str(word_id) for word_id in selected_word_ids),
+                "session_id": session_id,
             }
         )
 
@@ -810,6 +886,7 @@ def quiz_page(
             "current_index": current_index,
             "current": current_index + 1,
             "word_ids": ",".join(str(word_id) for word_id in selected_word_ids),
+            "session_id": session_id,
             "done": done,
             "correct": correct,
             "wrong": wrong,
@@ -826,6 +903,7 @@ def check_quiz_answer(
     chapter_id: int = Form(...),
     count: int = Form(10),
     word_ids: str = Form(...),
+    session_id: Optional[int] = Form(None),
     current_index: int = Form(0),
     done: int = Form(0),
     correct: int = Form(0),
@@ -851,6 +929,7 @@ def check_quiz_answer(
             "current_index": max(current_index, 0),
             "current": max(current_index, 0) + 1,
             "word_ids": word_ids,
+            "session_id": session_id,
             "done": done,
             "correct": correct,
             "wrong": wrong,
@@ -866,18 +945,36 @@ def grade_quiz_answer(
     chapter_id: int = Form(...),
     count: int = Form(10),
     word_ids: str = Form(...),
+    session_id: Optional[int] = Form(None),
     current_index: int = Form(0),
     done: int = Form(0),
     correct: int = Form(0),
     wrong: int = Form(0),
+    user_answer: str = Form(""),
     is_correct: bool = Form(...),
     db: Session = Depends(get_db)
 ):
-    word = crud.update_review_result(db, word_id, is_correct)
+    chapter = crud.get_chapter(db, chapter_id)
+    word = crud.get_word(db, word_id)
     selected_word_ids = parse_word_ids(word_ids)
 
     if word is None:
         raise HTTPException(status_code=404, detail="Word not found")
+
+    if chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    word = crud.update_review_result(db, word_id, is_correct)
+
+    crud.create_review_log(
+        db=db,
+        word_id=word.id,
+        chapter_id=chapter.id,
+        user_answer=user_answer,
+        correct_answer=word.chinese_meaning or "",
+        is_correct=is_correct,
+        session_id=session_id,
+    )
 
     done += 1
     if is_correct:
@@ -895,8 +992,12 @@ def grade_quiz_answer(
         "correct": correct,
         "wrong": wrong,
     }
+    if session_id is not None:
+        query["session_id"] = session_id
 
     if next_index >= len(selected_word_ids):
+        if session_id is not None:
+            crud.complete_review_session(db, session_id, correct, wrong)
         return RedirectResponse(
             url=f"/quiz-result?{urlencode(query)}",
             status_code=303
@@ -914,6 +1015,7 @@ def quiz_result_page(
     chapter_id: int,
     count: int = 10,
     word_ids: str = "",
+    session_id: Optional[int] = None,
     done: int = 0,
     correct: int = 0,
     wrong: int = 0,
@@ -937,5 +1039,6 @@ def quiz_result_page(
             "correct": correct,
             "wrong": wrong,
             "word_ids": word_ids,
+            "session_id": session_id,
         }
     )

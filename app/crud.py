@@ -1,5 +1,8 @@
+import random
+from datetime import datetime, timezone
+
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from . import models, schemas
 
@@ -159,14 +162,38 @@ def get_review_words_by_chapter(db: Session, chapter_id: int, count: int):
     if chapter is None:
         return None
 
-    return (
+    if count <= 0:
+        return []
+
+    words = (
         db.query(models.Word)
         .join(models.word_chapters)
         .filter(models.word_chapters.c.chapter_id == chapter_id)
-        .order_by(models.Word.familiarity.asc(), models.Word.wrong_count.desc())
-        .limit(count)
         .all()
     )
+
+    max_count = min(count, len(words))
+    weak_words = [word for word in words if word.familiarity <= 2]
+    review_words = [word for word in words if word.familiarity > 2]
+
+    weak_count = min(round(max_count * 0.7), len(weak_words))
+    review_count = min(max_count - weak_count, len(review_words))
+    selected_words = []
+
+    if weak_count > 0:
+        selected_words.extend(random.sample(weak_words, weak_count))
+
+    if review_count > 0:
+        selected_words.extend(random.sample(review_words, review_count))
+
+    if len(selected_words) < max_count:
+        selected_ids = {word.id for word in selected_words}
+        remaining_words = [word for word in words if word.id not in selected_ids]
+        remaining_count = min(max_count - len(selected_words), len(remaining_words))
+        selected_words.extend(random.sample(remaining_words, remaining_count))
+
+    random.shuffle(selected_words)
+    return selected_words
 
 
 def update_review_result(db: Session, word_id: int, is_correct: bool):
@@ -177,14 +204,141 @@ def update_review_result(db: Session, word_id: int, is_correct: bool):
 
     if is_correct:
         word.correct_count += 1
-        word.familiarity = min(word.familiarity + 1, 5)
+        word.familiarity = round(min((word.familiarity or 0.0) + 0.5, 5.0), 1)
     else:
         word.wrong_count += 1
-        word.familiarity = max(word.familiarity - 1, 0)
+        word.familiarity = round(max((word.familiarity or 0.0) - 0.7, 0.0), 1)
 
     db.commit()
     db.refresh(word)
     return word
+
+
+def apply_unselected_decay(
+    db: Session,
+    chapter_id: int,
+    selected_word_ids: list[int],
+    decay_amount: float = 0.3,
+):
+    selected_ids = set(selected_word_ids)
+    words = (
+        db.query(models.Word)
+        .join(models.word_chapters)
+        .filter(models.word_chapters.c.chapter_id == chapter_id)
+        .all()
+    )
+
+    for word in words:
+        if word.id not in selected_ids:
+            word.familiarity = round(
+                max((word.familiarity or 0.0) - decay_amount, 0.0),
+                1,
+            )
+
+    db.commit()
+
+
+def create_review_session(
+    db: Session,
+    chapter_id: int,
+    total_count: int,
+    selected_word_ids: str,
+):
+    review_session = models.ReviewSession(
+        chapter_id=chapter_id,
+        total_count=total_count,
+        correct_count=0,
+        wrong_count=0,
+        selected_word_ids=selected_word_ids,
+    )
+    db.add(review_session)
+    db.commit()
+    db.refresh(review_session)
+    return review_session
+
+
+def complete_review_session(
+    db: Session,
+    session_id: int,
+    correct_count: int,
+    wrong_count: int,
+):
+    review_session = get_review_session(db, session_id)
+
+    if review_session is None:
+        return None
+
+    review_session.completed_at = datetime.now(timezone.utc)
+    review_session.correct_count = correct_count
+    review_session.wrong_count = wrong_count
+    db.commit()
+    db.refresh(review_session)
+    return review_session
+
+
+def create_review_log(
+    db: Session,
+    word_id: int,
+    chapter_id: int,
+    user_answer: str,
+    correct_answer: str,
+    is_correct: bool,
+    session_id: int | None = None,
+):
+    review_log = models.ReviewLog(
+        session_id=session_id,
+        word_id=word_id,
+        chapter_id=chapter_id,
+        user_answer=user_answer,
+        correct_answer=correct_answer,
+        is_correct=is_correct,
+    )
+    db.add(review_log)
+    db.commit()
+    db.refresh(review_log)
+    return review_log
+
+
+def get_recent_review_sessions(db: Session, limit: int = 50):
+    return (
+        db.query(models.ReviewSession)
+        .options(joinedload(models.ReviewSession.chapter).joinedload(models.Chapter.book))
+        .order_by(models.ReviewSession.started_at.desc(), models.ReviewSession.id.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+def get_review_session(db: Session, session_id: int):
+    return (
+        db.query(models.ReviewSession)
+        .options(joinedload(models.ReviewSession.chapter).joinedload(models.Chapter.book))
+        .filter(models.ReviewSession.id == session_id)
+        .first()
+    )
+
+
+def get_review_logs_by_session(db: Session, session_id: int):
+    return (
+        db.query(models.ReviewLog)
+        .options(joinedload(models.ReviewLog.word))
+        .filter(models.ReviewLog.session_id == session_id)
+        .order_by(models.ReviewLog.reviewed_at.asc(), models.ReviewLog.id.asc())
+        .all()
+    )
+
+
+def get_recent_review_logs(db: Session, limit: int = 50):
+    return (
+        db.query(models.ReviewLog)
+        .options(
+            joinedload(models.ReviewLog.word),
+            joinedload(models.ReviewLog.chapter).joinedload(models.Chapter.book),
+        )
+        .order_by(models.ReviewLog.reviewed_at.desc(), models.ReviewLog.id.desc())
+        .limit(limit)
+        .all()
+    )
 
 
 def get_mixed_review_words(db: Session, request: schemas.MixedReviewRequest):

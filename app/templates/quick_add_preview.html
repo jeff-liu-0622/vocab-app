@@ -71,13 +71,44 @@
             resize: vertical;
         }
 
-        button {
+        .source-field {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
             margin-top: 16px;
-            border-color: var(--accent);
-            background: var(--accent);
-            color: #ffffff;
+        }
+
+        button, .cancel-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            border-radius: 6px;
             font-weight: 700;
             cursor: pointer;
+        }
+
+        button {
+            border: 1px solid var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+        }
+
+        .cancel-link {
+            border: 1px solid var(--line);
+            background: #ffffff;
+            color: var(--text);
+        }
+
+        @media (max-width: 560px) {
+            .actions {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
@@ -87,28 +118,25 @@
 
     <section class="panel">
         <h1>快速新增預覽</h1>
-        <p class="muted">請確認或修改查字典結果，確認後才會加入單字庫。</p>
+        <p class="muted">可以直接修改中文意思，刪掉不想背的義項，再確認加入。</p>
 
         <form method="post" action="/web/quick-add-confirm">
             <label>英文單字</label>
             <input type="text" name="word" value="{{ data.word or '' }}" required>
 
+            <label>中文意思</label>
+            <textarea name="chinese_meaning" rows="5">{{ data.chinese_meaning or '' }}</textarea>
+
             <label>詞性</label>
             <input type="text" name="part_of_speech" value="{{ data.part_of_speech or '' }}">
-
-            <label>中文意思</label>
-            <input type="text" name="chinese_meaning" value="{{ data.chinese_meaning or '' }}">
 
             <label>音標</label>
             <input type="text" name="phonetic" value="{{ data.phonetic or '' }}">
 
-            <label>來源網址</label>
-            <input type="text" name="source_url" value="{{ data.source_url or '' }}">
-
             <label>熟悉度 0-5</label>
-            <input type="number" name="familiarity" value="{{ data.familiarity }}" min="0" max="5">
+            <input type="number" name="familiarity" value="{{ data.familiarity }}" min="0" max="5" step="0.1">
 
-            <label>加入章節</label>
+            <label>章節</label>
             <select name="chapter_id" required>
                 {% for chapter_option in chapters %}
                     <option value="{{ chapter_option.id }}" {% if chapter_option.id == data.chapter_id %}selected{% endif %}>
@@ -117,7 +145,13 @@
                 {% endfor %}
             </select>
 
-            <button type="submit">確認加入</button>
+            <label>來源網址</label>
+            <input class="source-field" type="url" name="source_url" value="{{ data.source_url or '' }}">
+
+            <div class="actions">
+                <button type="submit">確認加入</button>
+                <a class="cancel-link" href="/">取消，回首頁</a>
+            </div>
         </form>
     </section>
 </main>
