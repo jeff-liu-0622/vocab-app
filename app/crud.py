@@ -1,5 +1,5 @@
 import random
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
@@ -196,6 +196,86 @@ def get_review_words_by_chapter(db: Session, chapter_id: int, count: int):
     return selected_words
 
 
+def get_mixed_review_words_by_chapters(
+    db: Session,
+    chapter_ratios: list[tuple[int, int]],
+    total_count: int,
+):
+    valid_sources = [
+        (chapter_id, ratio)
+        for chapter_id, ratio in chapter_ratios
+        if ratio > 0 and get_chapter(db, chapter_id) is not None
+    ]
+
+    if total_count <= 0 or not valid_sources:
+        return [], {}, []
+
+    total_ratio = sum(ratio for _, ratio in valid_sources)
+    allocations = []
+    allocated_count = 0
+
+    for chapter_id, ratio in valid_sources:
+        raw_count = total_count * ratio / total_ratio
+        base_count = int(raw_count)
+        allocated_count += base_count
+        allocations.append({
+            "chapter_id": chapter_id,
+            "ratio": ratio,
+            "requested_count": base_count,
+            "remainder": raw_count - base_count,
+            "actual_count": 0,
+        })
+
+    remaining_count = total_count - allocated_count
+    for allocation in sorted(allocations, key=lambda item: item["remainder"], reverse=True):
+        if remaining_count <= 0:
+            break
+        allocation["requested_count"] += 1
+        remaining_count -= 1
+
+    selected_words = []
+    selected_word_ids = set()
+    word_id_to_chapter_id = {}
+
+    for allocation in allocations:
+        words = get_review_words_by_chapter(
+            db,
+            allocation["chapter_id"],
+            allocation["requested_count"],
+        ) or []
+        for word in words:
+            if word.id in selected_word_ids:
+                continue
+            selected_words.append(word)
+            selected_word_ids.add(word.id)
+            word_id_to_chapter_id[word.id] = allocation["chapter_id"]
+            allocation["actual_count"] += 1
+
+    if len(selected_words) < total_count:
+        for allocation in allocations:
+            remaining_slots = total_count - len(selected_words)
+            if remaining_slots <= 0:
+                break
+
+            chapter_words = get_words_by_chapter(db, allocation["chapter_id"]) or []
+            candidates = [
+                word
+                for word in chapter_words
+                if word.id not in selected_word_ids
+            ]
+            random.shuffle(candidates)
+            for word in candidates[:remaining_slots]:
+                if len(selected_words) >= total_count:
+                    break
+                selected_words.append(word)
+                selected_word_ids.add(word.id)
+                word_id_to_chapter_id[word.id] = allocation["chapter_id"]
+                allocation["actual_count"] += 1
+
+    random.shuffle(selected_words)
+    return selected_words, word_id_to_chapter_id, allocations
+
+
 def update_review_result(db: Session, word_id: int, is_correct: bool):
     word = get_word(db, word_id)
 
@@ -240,16 +320,20 @@ def apply_unselected_decay(
 
 def create_review_session(
     db: Session,
-    chapter_id: int,
+    chapter_id: int | None,
     total_count: int,
     selected_word_ids: str,
+    mode: str = "single",
+    chapter_mix: str | None = None,
 ):
     review_session = models.ReviewSession(
         chapter_id=chapter_id,
+        mode=mode,
         total_count=total_count,
         correct_count=0,
         wrong_count=0,
         selected_word_ids=selected_word_ids,
+        chapter_mix=chapter_mix,
     )
     db.add(review_session)
     db.commit()
@@ -321,11 +405,203 @@ def get_review_session(db: Session, session_id: int):
 def get_review_logs_by_session(db: Session, session_id: int):
     return (
         db.query(models.ReviewLog)
-        .options(joinedload(models.ReviewLog.word))
+        .options(
+            joinedload(models.ReviewLog.word),
+            joinedload(models.ReviewLog.chapter).joinedload(models.Chapter.book),
+        )
         .filter(models.ReviewLog.session_id == session_id)
         .order_by(models.ReviewLog.reviewed_at.asc(), models.ReviewLog.id.asc())
         .all()
     )
+
+
+def _as_naive_datetime(value):
+    if value is None:
+        return None
+
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+
+    return value
+
+
+def _accuracy(correct_count: int, question_count: int) -> float:
+    if question_count <= 0:
+        return 0.0
+    return round(correct_count / question_count * 100, 1)
+
+
+def get_review_stats(db: Session):
+    sessions = (
+        db.query(models.ReviewSession)
+        .options(joinedload(models.ReviewSession.chapter).joinedload(models.Chapter.book))
+        .all()
+    )
+    logs = (
+        db.query(models.ReviewLog)
+        .options(
+            joinedload(models.ReviewLog.word),
+            joinedload(models.ReviewLog.chapter).joinedload(models.Chapter.book),
+        )
+        .all()
+    )
+
+    total_questions = len(logs)
+    total_correct = sum(1 for log in logs if log.is_correct)
+    total_wrong = total_questions - total_correct
+
+    cutoff = datetime.utcnow() - timedelta(days=7)
+    recent_sessions = [
+        session
+        for session in sessions
+        if (started_at := _as_naive_datetime(session.started_at)) is not None
+        and started_at >= cutoff
+    ]
+    recent_logs = [
+        log
+        for log in logs
+        if (reviewed_at := _as_naive_datetime(log.reviewed_at)) is not None
+        and reviewed_at >= cutoff
+    ]
+    recent_questions = len(recent_logs)
+    recent_correct = sum(1 for log in recent_logs if log.is_correct)
+    recent_wrong = recent_questions - recent_correct
+
+    chapter_stats_by_id = {}
+    for session in sessions:
+        chapter = session.chapter
+        if chapter is None:
+            continue
+
+        chapter_stats_by_id.setdefault(chapter.id, {
+            "chapter_id": chapter.id,
+            "book_name": chapter.book.name if chapter.book else "未分類",
+            "chapter_name": chapter.name,
+            "session_count": 0,
+            "question_count": 0,
+            "correct_count": 0,
+            "wrong_count": 0,
+            "accuracy": 0.0,
+            "_session_ids": set(),
+        })
+        chapter_stats_by_id[chapter.id]["_session_ids"].add(session.id)
+
+    for log in logs:
+        chapter = log.chapter
+        if chapter is None:
+            continue
+
+        stats = chapter_stats_by_id.setdefault(chapter.id, {
+            "chapter_id": chapter.id,
+            "book_name": chapter.book.name if chapter.book else "未分類",
+            "chapter_name": chapter.name,
+            "session_count": 0,
+            "question_count": 0,
+            "correct_count": 0,
+            "wrong_count": 0,
+            "accuracy": 0.0,
+            "_session_ids": set(),
+        })
+        if log.session_id is not None:
+            stats["_session_ids"].add(log.session_id)
+        stats["question_count"] += 1
+        if log.is_correct:
+            stats["correct_count"] += 1
+        else:
+            stats["wrong_count"] += 1
+
+    chapter_stats = []
+    for stats in chapter_stats_by_id.values():
+        stats["session_count"] = len(stats.pop("_session_ids"))
+        stats["accuracy"] = _accuracy(stats["correct_count"], stats["question_count"])
+        chapter_stats.append(stats)
+    chapter_stats.sort(key=lambda item: (item["book_name"], item["chapter_name"]))
+
+    word_stats_by_id = {}
+    for log in logs:
+        word = log.word
+        if word is None:
+            continue
+
+        stats = word_stats_by_id.setdefault(word.id, {
+            "word_id": word.id,
+            "word": word.word,
+            "chinese_meaning": word.chinese_meaning,
+            "book_name": "未分類",
+            "chapter_name": "未分類",
+            "wrong_count": 0,
+            "correct_count": 0,
+            "accuracy": 0.0,
+        })
+
+        if log.chapter is not None:
+            stats["book_name"] = log.chapter.book.name if log.chapter.book else "未分類"
+            stats["chapter_name"] = log.chapter.name
+
+        if log.is_correct:
+            stats["correct_count"] += 1
+        else:
+            stats["wrong_count"] += 1
+
+    word_stats = []
+    for stats in word_stats_by_id.values():
+        question_count = stats["correct_count"] + stats["wrong_count"]
+        stats["accuracy"] = _accuracy(stats["correct_count"], question_count)
+        word_stats.append(stats)
+
+    most_wrong_words = sorted(
+        word_stats,
+        key=lambda item: (-item["wrong_count"], item["accuracy"], item["word"]),
+    )[:10]
+
+    recent_10_sessions = []
+    sorted_sessions = sorted(
+        sessions,
+        key=lambda session: _as_naive_datetime(session.started_at) or datetime.min,
+        reverse=True,
+    )[:10]
+    for session in sorted_sessions:
+        recent_10_sessions.append({
+            "id": session.id,
+            "started_at": session.started_at,
+            "completed_at": session.completed_at,
+            "book_name": (
+                session.chapter.book.name
+                if session.chapter is not None and session.chapter.book is not None
+                else "未分類"
+            ),
+            "chapter_name": session.chapter.name if session.chapter is not None else "未分類",
+            "total_count": session.total_count or 0,
+            "correct_count": session.correct_count or 0,
+            "wrong_count": session.wrong_count or 0,
+            "accuracy": _accuracy(session.correct_count or 0, session.total_count or 0),
+        })
+
+    return {
+        "overview": {
+            "total_sessions": len(sessions),
+            "total_questions": total_questions,
+            "total_correct": total_correct,
+            "total_wrong": total_wrong,
+            "overall_accuracy": _accuracy(total_correct, total_questions),
+        },
+        "recent": {
+            "recent_sessions": len(recent_sessions),
+            "recent_questions": recent_questions,
+            "recent_correct": recent_correct,
+            "recent_wrong": recent_wrong,
+            "recent_accuracy": _accuracy(recent_correct, recent_questions),
+        },
+        "chapter_stats": chapter_stats,
+        "most_wrong_words": most_wrong_words,
+        "recent_sessions": recent_10_sessions,
+    }
 
 
 def get_recent_review_logs(db: Session, limit: int = 50):

@@ -28,13 +28,15 @@ def create_review_sessions(cursor):
         """
         CREATE TABLE IF NOT EXISTS review_sessions (
             id INTEGER NOT NULL,
-            chapter_id INTEGER NOT NULL,
+            chapter_id INTEGER,
+            mode VARCHAR,
             started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             completed_at DATETIME,
             total_count INTEGER,
             correct_count INTEGER,
             wrong_count INTEGER,
             selected_word_ids TEXT,
+            chapter_mix TEXT,
             PRIMARY KEY (id),
             FOREIGN KEY(chapter_id) REFERENCES chapters (id)
         )
@@ -43,6 +45,81 @@ def create_review_sessions(cursor):
     cursor.execute(
         "CREATE INDEX IF NOT EXISTS ix_review_sessions_id ON review_sessions (id)"
     )
+
+
+def migrate_review_sessions_for_mixed(cursor):
+    if not table_exists(cursor, "review_sessions"):
+        create_review_sessions(cursor)
+        return False
+
+    columns = column_info(cursor, "review_sessions")
+    names = {row[1] for row in columns}
+    chapter_id_column = next((row for row in columns if row[1] == "chapter_id"), None)
+    needs_rebuild = (
+        "mode" not in names
+        or "chapter_mix" not in names
+        or (chapter_id_column is not None and chapter_id_column[3] == 1)
+    )
+
+    if not needs_rebuild:
+        return False
+
+    cursor.execute("DROP TABLE IF EXISTS review_sessions_new")
+    cursor.execute(
+        """
+        CREATE TABLE review_sessions_new (
+            id INTEGER NOT NULL,
+            chapter_id INTEGER,
+            mode VARCHAR,
+            started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            completed_at DATETIME,
+            total_count INTEGER,
+            correct_count INTEGER,
+            wrong_count INTEGER,
+            selected_word_ids TEXT,
+            chapter_mix TEXT,
+            PRIMARY KEY (id),
+            FOREIGN KEY(chapter_id) REFERENCES chapters (id)
+        )
+        """
+    )
+
+    mode_select = "mode" if "mode" in names else "'single'"
+    chapter_mix_select = "chapter_mix" if "chapter_mix" in names else "NULL"
+    cursor.execute(
+        f"""
+        INSERT INTO review_sessions_new (
+            id,
+            chapter_id,
+            mode,
+            started_at,
+            completed_at,
+            total_count,
+            correct_count,
+            wrong_count,
+            selected_word_ids,
+            chapter_mix
+        )
+        SELECT
+            id,
+            chapter_id,
+            COALESCE({mode_select}, 'single'),
+            started_at,
+            completed_at,
+            COALESCE(total_count, 0),
+            COALESCE(correct_count, 0),
+            COALESCE(wrong_count, 0),
+            selected_word_ids,
+            {chapter_mix_select}
+        FROM review_sessions
+        """
+    )
+    cursor.execute("DROP TABLE review_sessions")
+    cursor.execute("ALTER TABLE review_sessions_new RENAME TO review_sessions")
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS ix_review_sessions_id ON review_sessions (id)"
+    )
+    return True
 
 
 def add_review_log_session_id(cursor):
@@ -151,6 +228,7 @@ def main():
         cursor.execute("BEGIN")
 
         create_review_sessions(cursor)
+        migrated_sessions = migrate_review_sessions_for_mixed(cursor)
         add_review_log_session_id(cursor)
         migrated_words = migrate_words_familiarity_to_float(cursor)
 
@@ -159,6 +237,11 @@ def main():
 
         print(f"Backup created: {backup_path}")
         print("review_sessions table: ready")
+        print(
+            "review_sessions: migrated for mixed quiz"
+            if migrated_sessions
+            else "review_sessions: already mixed-ready"
+        )
         print("review_logs.session_id: ready")
         print(
             "words.familiarity: migrated to FLOAT"

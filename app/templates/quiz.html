@@ -85,6 +85,27 @@
             font-size: 14px;
         }
 
+        .shortcut-hints {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .shortcut-hints span {
+            padding: 6px 10px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: #ffffff;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .shortcut-hints kbd {
+            font-weight: 800;
+            color: var(--text);
+        }
+
         .word {
             margin: 12px 0 4px;
             font-size: 42px;
@@ -167,6 +188,12 @@
         <span class="stat">答錯 {{ wrong }}</span>
     </div>
 
+    <div class="shortcut-hints">
+        <span><kbd>Enter</kbd>：看答案</span>
+        <span><kbd>R</kbd>：答對</span>
+        <span><kbd>F</kbd>：答錯</span>
+    </div>
+
     {% if not word %}
         <section class="panel">
             <h2>沒有可複習的單字</h2>
@@ -206,7 +233,7 @@
                         <input type="hidden" name="wrong" value="{{ wrong }}">
                         <input type="hidden" name="user_answer" value="{{ user_answer }}">
                         <input type="hidden" name="is_correct" value="true">
-                        <button type="submit" class="correct">我答對了</button>
+                        <button id="correct-button" type="submit" class="correct">我答對了</button>
                     </form>
 
                     <form method="post" action="/web/quiz/grade">
@@ -223,11 +250,11 @@
                         <input type="hidden" name="wrong" value="{{ wrong }}">
                         <input type="hidden" name="user_answer" value="{{ user_answer }}">
                         <input type="hidden" name="is_correct" value="false">
-                        <button type="submit" class="wrong">我答錯了</button>
+                        <button id="wrong-button" type="submit" class="wrong">我答錯了</button>
                     </form>
                 </div>
             {% else %}
-                <form method="post" action="/web/quiz/check">
+                <form id="check-answer-form" method="post" action="/web/quiz/check">
                     <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
                     <input type="hidden" name="count" value="{{ count }}">
                     <input type="hidden" name="word_ids" value="{{ word_ids }}">
@@ -249,5 +276,44 @@
         </section>
     {% endif %}
 </main>
+<script>
+    document.addEventListener("keydown", function (event) {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+
+        var activeElement = document.activeElement;
+        var activeTag = activeElement ? activeElement.tagName : "";
+        var isEditing = ["INPUT", "TEXTAREA", "SELECT"].includes(activeTag);
+
+        if (event.key === "Enter") {
+            var checkAnswerForm = document.getElementById("check-answer-form");
+            if (checkAnswerForm && !event.shiftKey) {
+                event.preventDefault();
+                checkAnswerForm.requestSubmit();
+            }
+            return;
+        }
+
+        if (isEditing) {
+            return;
+        }
+
+        var key = event.key.toLowerCase();
+        if (key === "r") {
+            var correctButton = document.getElementById("correct-button");
+            if (correctButton) {
+                event.preventDefault();
+                correctButton.click();
+            }
+        } else if (key === "f") {
+            var wrongButton = document.getElementById("wrong-button");
+            if (wrongButton) {
+                event.preventDefault();
+                wrongButton.click();
+            }
+        }
+    });
+</script>
 </body>
 </html>

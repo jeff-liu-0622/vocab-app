@@ -3,6 +3,7 @@ from fastapi import FastAPI, Depends, HTTPException, Request, Form
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from .dictionary import lookup_cambridge
+import json
 import re
 from typing import Optional
 from urllib.parse import quote, urlencode
@@ -176,6 +177,127 @@ def review_session_detail_page(
             "review_logs": review_logs,
         }
     )
+
+
+@app.get("/review-stats")
+def review_stats_page(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    stats = crud.get_review_stats(db)
+
+    return templates.TemplateResponse(
+        name="review_stats.html",
+        request=request,
+        context={
+            "stats": stats,
+        }
+    )
+
+
+@app.get("/mixed-quiz-setup")
+def mixed_quiz_setup_page(
+    request: Request,
+    error: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    books = crud.get_books(db)
+
+    return templates.TemplateResponse(
+        name="mixed_quiz_setup.html",
+        request=request,
+        context={
+            "books": books,
+            "error": error,
+        }
+    )
+
+
+@app.post("/mixed-quiz-start")
+async def mixed_quiz_start(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    form = await request.form()
+    selected_chapter_ids = []
+
+    for raw_chapter_id in form.getlist("chapter_id"):
+        try:
+            chapter_id = int(raw_chapter_id)
+        except ValueError:
+            continue
+
+        try:
+            ratio = int(float(form.get(f"ratio_{chapter_id}", 0)))
+        except ValueError:
+            ratio = 0
+
+        if ratio > 0:
+            selected_chapter_ids.append((chapter_id, ratio))
+
+    try:
+        total_count = int(form.get("total_count", 20))
+    except ValueError:
+        total_count = 20
+    total_count = max(total_count, 1)
+
+    if not selected_chapter_ids:
+        return RedirectResponse(
+            url="/mixed-quiz-setup?error=no_valid_chapter",
+            status_code=303,
+        )
+
+    selected_words, word_id_to_chapter_id, allocations = crud.get_mixed_review_words_by_chapters(
+        db,
+        selected_chapter_ids,
+        total_count,
+    )
+
+    if not selected_words:
+        return RedirectResponse(
+            url="/mixed-quiz-setup?error=no_words",
+            status_code=303,
+        )
+
+    selected_word_ids = [word.id for word in selected_words]
+    selected_word_ids_text = ",".join(str(word_id) for word_id in selected_word_ids)
+
+    for chapter_id, _ratio in selected_chapter_ids:
+        crud.apply_unselected_decay(
+            db,
+            chapter_id,
+            selected_word_ids,
+            decay_amount=0.1,
+        )
+
+    chapter_mix = {
+        "sources": allocations,
+        "word_id_to_chapter_id": {
+            str(word_id): chapter_id
+            for word_id, chapter_id in word_id_to_chapter_id.items()
+        },
+    }
+    review_session = crud.create_review_session(
+        db=db,
+        chapter_id=None,
+        total_count=len(selected_word_ids),
+        selected_word_ids=selected_word_ids_text,
+        mode="mixed",
+        chapter_mix=json.dumps(chapter_mix, ensure_ascii=False),
+    )
+    first_chapter_id = word_id_to_chapter_id.get(selected_word_ids[0], selected_chapter_ids[0][0])
+    query = {
+        "chapter_id": first_chapter_id,
+        "count": len(selected_word_ids),
+        "word_ids": selected_word_ids_text,
+        "session_id": review_session.id,
+        "current_index": 0,
+        "done": 0,
+        "correct": 0,
+        "wrong": 0,
+    }
+
+    return RedirectResponse(url=f"/quiz-page?{urlencode(query)}", status_code=303)
 
 
 @app.post("/books", response_model=schemas.BookRead)
@@ -814,14 +936,21 @@ def quiz_page(
     if chapter is None:
         raise HTTPException(status_code=404, detail="Chapter not found")
 
+    review_session = crud.get_review_session(db, session_id) if session_id is not None else None
+    word_id_to_chapter_id = {}
+    if review_session and review_session.chapter_mix:
+        try:
+            chapter_mix = json.loads(review_session.chapter_mix)
+            word_id_to_chapter_id = chapter_mix.get("word_id_to_chapter_id", {})
+        except json.JSONDecodeError:
+            word_id_to_chapter_id = {}
+
     selected_word_ids = parse_word_ids(word_ids)
     is_new_quiz_session = done == 0 and not selected_word_ids and session_id is None
 
     if not selected_word_ids:
-        if session_id is not None:
-            review_session = crud.get_review_session(db, session_id)
-            if review_session is not None:
-                selected_word_ids = parse_word_ids(review_session.selected_word_ids or "")
+        if review_session is not None:
+            selected_word_ids = parse_word_ids(review_session.selected_word_ids or "")
 
         if not selected_word_ids:
             review_words = crud.get_review_words_by_chapter(db, chapter_id, count)
@@ -874,6 +1003,11 @@ def quiz_page(
     word = None
     if total > 0:
         word = crud.get_word(db, selected_word_ids[current_index])
+        if word is not None:
+            source_chapter_id = word_id_to_chapter_id.get(str(word.id), chapter_id)
+            source_chapter = crud.get_chapter(db, int(source_chapter_id))
+            if source_chapter is not None:
+                chapter = source_chapter
 
     return templates.TemplateResponse(
         name="quiz.html",
@@ -1027,6 +1161,7 @@ def quiz_result_page(
         raise HTTPException(status_code=404, detail="Chapter not found")
 
     selected_word_ids = parse_word_ids(word_ids)
+    review_session = crud.get_review_session(db, session_id) if session_id is not None else None
 
     return templates.TemplateResponse(
         name="quiz_result.html",
@@ -1040,5 +1175,6 @@ def quiz_result_page(
             "wrong": wrong,
             "word_ids": word_ids,
             "session_id": session_id,
+            "is_mixed": review_session.mode == "mixed" if review_session else False,
         }
     )

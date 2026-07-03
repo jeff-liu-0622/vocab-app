@@ -76,13 +76,15 @@ class ReviewLogRead(BaseModel):
 
 class ReviewSessionRead(BaseModel):
     id: int
-    chapter_id: int
+    chapter_id: Optional[int]
+    mode: str
     started_at: datetime
     completed_at: Optional[datetime]
     total_count: int
     correct_count: int
     wrong_count: int
     selected_word_ids: Optional[str]
+    chapter_mix: Optional[str]
 
     class Config:
         from_attributes = True

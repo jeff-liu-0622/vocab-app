@@ -66,13 +66,15 @@ class ReviewSession(Base):
     __tablename__ = "review_sessions"
 
     id = Column(Integer, primary_key=True, index=True)
-    chapter_id = Column(Integer, ForeignKey("chapters.id"), nullable=False)
+    chapter_id = Column(Integer, ForeignKey("chapters.id"), nullable=True)
+    mode = Column(String, default="single")
     started_at = Column(DateTime(timezone=True), server_default=func.now())
     completed_at = Column(DateTime(timezone=True), nullable=True)
     total_count = Column(Integer, default=0)
     correct_count = Column(Integer, default=0)
     wrong_count = Column(Integer, default=0)
     selected_word_ids = Column(Text, nullable=True)
+    chapter_mix = Column(Text, nullable=True)
 
     chapter = relationship("Chapter", back_populates="review_sessions")
     logs = relationship("ReviewLog", back_populates="session")

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>複習統計 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, h2, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            margin-bottom: 16px;
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .card {
+            padding: 14px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #ffffff;
+        }
+
+        .card span {
+            display: block;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .card strong {
+            display: block;
+            margin-top: 4px;
+            font-size: 26px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 880px;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            border-bottom: 1px solid var(--line);
+            padding: 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f0f2f5;
+            white-space: nowrap;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .button-link {
+            display: inline-block;
+            padding: 7px 10px;
+            border: 1px solid var(--accent);
+            border-radius: 6px;
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        @media (max-width: 760px) {
+            .cards {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+    <h1>複習統計</h1>
+
+    <section class="panel">
+        <h2>總覽統計</h2>
+        <div class="cards">
+            <div class="card"><span>總測驗次數</span><strong>{{ stats.overview.total_sessions }}</strong></div>
+            <div class="card"><span>總答題數</span><strong>{{ stats.overview.total_questions }}</strong></div>
+            <div class="card"><span>總答對數</span><strong>{{ stats.overview.total_correct }}</strong></div>
+            <div class="card"><span>總答錯數</span><strong>{{ stats.overview.total_wrong }}</strong></div>
+            <div class="card"><span>總正確率</span><strong>{{ "%.1f"|format(stats.overview.overall_accuracy) }}%</strong></div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>最近 7 天</h2>
+        <div class="cards">
+            <div class="card"><span>測驗次數</span><strong>{{ stats.recent.recent_sessions }}</strong></div>
+            <div class="card"><span>答題數</span><strong>{{ stats.recent.recent_questions }}</strong></div>
+            <div class="card"><span>答對數</span><strong>{{ stats.recent.recent_correct }}</strong></div>
+            <div class="card"><span>答錯數</span><strong>{{ stats.recent.recent_wrong }}</strong></div>
+            <div class="card"><span>正確率</span><strong>{{ "%.1f"|format(stats.recent.recent_accuracy) }}%</strong></div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>每章統計</h2>
+        {% if not stats.chapter_stats %}
+            <p class="muted">目前還沒有章節複習紀錄。</p>
+        {% else %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Book</th>
+                        <th>Chapter</th>
+                        <th>測驗次數</th>
+                        <th>答題數</th>
+                        <th>答對</th>
+                        <th>答錯</th>
+                        <th>正確率</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for item in stats.chapter_stats %}
+                        <tr>
+                            <td>{{ item.book_name }}</td>
+                            <td>{{ item.chapter_name }}</td>
+                            <td>{{ item.session_count }}</td>
+                            <td>{{ item.question_count }}</td>
+                            <td>{{ item.correct_count }}</td>
+                            <td>{{ item.wrong_count }}</td>
+                            <td>{{ "%.1f"|format(item.accuracy) }}%</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h2>最常答錯單字 Top 10</h2>
+        {% if not stats.most_wrong_words %}
+            <p class="muted">目前還沒有答題紀錄。</p>
+        {% else %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>單字</th>
+                        <th>中文意思</th>
+                        <th>Book</th>
+                        <th>Chapter</th>
+                        <th>答錯</th>
+                        <th>答對</th>
+                        <th>正確率</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for item in stats.most_wrong_words %}
+                        <tr>
+                            <td>{{ item.word }}</td>
+                            <td>{{ item.chinese_meaning or "未填" }}</td>
+                            <td>{{ item.book_name }}</td>
+                            <td>{{ item.chapter_name }}</td>
+                            <td>{{ item.wrong_count }}</td>
+                            <td>{{ item.correct_count }}</td>
+                            <td>{{ "%.1f"|format(item.accuracy) }}%</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h2>最近 10 次測驗</h2>
+        {% if not stats.recent_sessions %}
+            <p class="muted">目前還沒有測驗紀錄。</p>
+        {% else %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>開始時間</th>
+                        <th>完成時間</th>
+                        <th>Book</th>
+                        <th>Chapter</th>
+                        <th>題數</th>
+                        <th>答對</th>
+                        <th>答錯</th>
+                        <th>正確率</th>
+                        <th>詳情</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for session in stats.recent_sessions %}
+                        <tr>
+                            <td>{{ session.started_at }}</td>
+                            <td>{{ session.completed_at or "尚未完成" }}</td>
+                            <td>{{ session.book_name }}</td>
+                            <td>{{ session.chapter_name }}</td>
+                            <td>{{ session.total_count }}</td>
+                            <td>{{ session.correct_count }}</td>
+                            <td>{{ session.wrong_count }}</td>
+                            <td>{{ "%.1f"|format(session.accuracy) }}%</td>
+                            <td><a class="button-link" href="/review-sessions/{{ session.id }}">查看詳情</a></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

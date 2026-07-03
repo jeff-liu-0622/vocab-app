@@ -122,8 +122,13 @@
                         <tr>
                             <td>{{ session.started_at }}</td>
                             <td>{{ session.completed_at or "尚未完成" }}</td>
-                            <td>{{ session.chapter.book.name if session.chapter and session.chapter.book else "未分類" }}</td>
-                            <td>{{ session.chapter.name if session.chapter else "未分類" }}</td>
+                            {% if session.mode == "mixed" %}
+                                <td>混合章節</td>
+                                <td>混合章節</td>
+                            {% else %}
+                                <td>{{ session.chapter.book.name if session.chapter and session.chapter.book else "未分類" }}</td>
+                                <td>{{ session.chapter.name if session.chapter else "未分類" }}</td>
+                            {% endif %}
                             <td>{{ session.total_count }}</td>
                             <td>{{ session.correct_count }}</td>
                             <td>{{ session.wrong_count }}</td>

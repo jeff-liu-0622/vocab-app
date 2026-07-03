@@ -114,9 +114,13 @@
     <section class="panel">
         <h1>複習詳情</h1>
         <p class="muted">
-            {{ review_session.chapter.book.name if review_session.chapter and review_session.chapter.book else "未分類" }}
-            -
-            {{ review_session.chapter.name if review_session.chapter else "未分類" }}
+            {% if review_session.mode == "mixed" %}
+                混合章節
+            {% else %}
+                {{ review_session.chapter.book.name if review_session.chapter and review_session.chapter.book else "未分類" }}
+                -
+                {{ review_session.chapter.name if review_session.chapter else "未分類" }}
+            {% endif %}
         </p>
 
         <div class="summary">
@@ -135,6 +139,8 @@
                     <thead>
                     <tr>
                         <th>時間</th>
+                        <th>Book</th>
+                        <th>Chapter</th>
                         <th>單字</th>
                         <th>我的答案</th>
                         <th>標準中文意思</th>
@@ -145,6 +151,8 @@
                     {% for log in review_logs %}
                         <tr>
                             <td>{{ log.reviewed_at }}</td>
+                            <td>{{ log.chapter.book.name if log.chapter and log.chapter.book else "未分類" }}</td>
+                            <td>{{ log.chapter.name if log.chapter else "未分類" }}</td>
                             <td>{{ log.word.word if log.word else "已刪除" }}</td>
                             <td>{{ log.user_answer or "未填" }}</td>
                             <td>{{ log.correct_answer or "未填" }}</td>

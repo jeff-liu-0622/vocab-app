@@ -120,7 +120,11 @@
 
     <section class="panel">
         <h1>這輪複習完成了</h1>
-        <p class="muted">{{ chapter.book.name }} - {{ chapter.name }}</p>
+        {% if is_mixed %}
+            <p class="muted">混合章節</p>
+        {% else %}
+            <p class="muted">{{ chapter.book.name }} - {{ chapter.name }}</p>
+        {% endif %}
 
         <div class="stats">
             <div class="stat">

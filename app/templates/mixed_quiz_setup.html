@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>混合章節測驗 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+            --danger: #b42318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, h2, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        .notice {
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            border: 1px solid #fecdca;
+            border-radius: 8px;
+            background: #fef3f2;
+            color: var(--danger);
+        }
+
+        .book {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid var(--line);
+        }
+
+        .chapter-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 140px;
+            gap: 12px;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #eef1f4;
+        }
+
+        label {
+            font-weight: 700;
+        }
+
+        input, button {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            font: inherit;
+        }
+
+        input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+        }
+
+        button {
+            margin-top: 18px;
+            border-color: var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        @media (max-width: 640px) {
+            .chapter-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+
+    <section class="panel">
+        <h1>混合章節測驗</h1>
+        <p class="muted">勾選要混合的章節，比例會用來分配本輪題數。</p>
+
+        {% if error == "no_valid_chapter" %}
+            <div class="notice">請至少勾選一個章節，並設定大於 0 的比例。</div>
+        {% elif error == "no_words" %}
+            <div class="notice">選到的章節目前沒有可複習的單字。</div>
+        {% endif %}
+
+        <form method="post" action="/mixed-quiz-start">
+            <label>總題數</label>
+            <input type="number" name="total_count" value="20" min="1" max="100">
+
+            {% for book in books %}
+                <div class="book">
+                    <h2>{{ book.name }}</h2>
+                    {% if not book.chapters %}
+                        <p class="muted">這個單字本目前沒有章節。</p>
+                    {% else %}
+                        {% for chapter in book.chapters %}
+                            <div class="chapter-row">
+                                <label>
+                                    <input type="checkbox" name="chapter_id" value="{{ chapter.id }}">
+                                    {{ chapter.name }}
+                                    <span class="muted">({{ chapter.words|length }} 個單字)</span>
+                                </label>
+                                <input type="number" name="ratio_{{ chapter.id }}" value="0" min="0" step="1" placeholder="比例">
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            {% endfor %}
+
+            <button type="submit">開始混合測驗</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>
