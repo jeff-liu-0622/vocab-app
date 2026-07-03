@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>隨機測驗 - Vocab App</title>
+    <style>
+        :root {
+            --bg: #f6f7f8;
+            --panel: #ffffff;
+            --text: #202124;
+            --muted: #656d76;
+            --line: #d8dee4;
+            --accent: #2563eb;
+            --danger: #b42318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 640px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        h1, p {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 22px;
+        }
+
+        .notice {
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            border: 1px solid #fecdca;
+            border-radius: 8px;
+            background: #fef3f2;
+            color: var(--danger);
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        label {
+            display: block;
+            margin: 12px 0 4px;
+            font-weight: 700;
+        }
+
+        input, button {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            font: inherit;
+        }
+
+        button {
+            margin-top: 16px;
+            border-color: var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+
+    <section class="panel">
+        <h1>隨機測驗</h1>
+        <p class="muted">從全部單字庫隨機抽題，不需要先選章節。</p>
+
+        {% if error == "no_words" %}
+            <div class="notice">單字庫目前沒有可複習的單字。</div>
+        {% elif error == "no_chapter" %}
+            <div class="notice">抽到的單字沒有章節資料，請先把單字加入章節。</div>
+        {% endif %}
+
+        <form method="post" action="/random-quiz-start">
+            <label>總題數</label>
+            <input type="number" name="total_count" value="20" min="1" max="100">
+
+            <button type="submit">開始隨機測驗</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -114,7 +114,9 @@
     <section class="panel">
         <h1>複習詳情</h1>
         <p class="muted">
-            {% if review_session.mode == "mixed" %}
+            {% if review_session.mode == "random" %}
+                隨機測驗
+            {% elif review_session.mode == "mixed" %}
                 混合章節
             {% else %}
                 {{ review_session.chapter.book.name if review_session.chapter and review_session.chapter.book else "未分類" }}

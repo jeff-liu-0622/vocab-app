@@ -120,7 +120,9 @@
 
     <section class="panel">
         <h1>這輪複習完成了</h1>
-        {% if is_mixed %}
+        {% if session_mode == "random" %}
+            <p class="muted">隨機測驗</p>
+        {% elif session_mode == "mixed" %}
             <p class="muted">混合章節</p>
         {% else %}
             <p class="muted">{{ chapter.book.name }} - {{ chapter.name }}</p>

@@ -1,10 +1,15 @@
 from sqlalchemy.orm import Session
 from fastapi import FastAPI, Depends, HTTPException, Request, Form
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from .dictionary import lookup_cambridge
+import csv
+from datetime import datetime
+import io
 import json
 import re
+import shutil
+from pathlib import Path
 from typing import Optional
 from urllib.parse import quote, urlencode
 from . import models, schemas, crud
@@ -14,6 +19,8 @@ models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 templates = Jinja2Templates(directory="app/templates")
+DB_PATH = Path("vocab.db")
+BACKUP_DIR = Path("backups")
 
 
 def parse_word_ids(word_ids: str) -> list[int]:
@@ -90,6 +97,8 @@ def home(
     added: Optional[int] = None,
     skipped: Optional[int] = None,
     failed: Optional[str] = None,
+    backup_success: Optional[int] = None,
+    backup_error: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     words = crud.get_words(db)
@@ -111,6 +120,8 @@ def home(
             "added": added,
             "skipped": skipped,
             "failed": failed,
+            "backup_success": backup_success,
+            "backup_error": backup_error,
         }
     )
 
@@ -130,6 +141,80 @@ def library_page(
             "books": books,
             "management_error": management_error,
         }
+    )
+
+
+@app.post("/backup-db")
+def backup_database():
+    if not DB_PATH.exists():
+        return RedirectResponse(
+            url="/?backup_error=db_not_found",
+            status_code=303,
+        )
+
+    BACKUP_DIR.mkdir(exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    backup_path = BACKUP_DIR / f"vocab_backup_{timestamp}.db"
+    shutil.copy2(DB_PATH, backup_path)
+
+    return RedirectResponse(url="/?backup_success=1", status_code=303)
+
+
+@app.get("/export-words.csv")
+def export_words_csv(db: Session = Depends(get_db)):
+    words = crud.get_words_for_export(db)
+    output = io.StringIO()
+    writer = csv.DictWriter(
+        output,
+        fieldnames=[
+            "id",
+            "word",
+            "chinese_meaning",
+            "part_of_speech",
+            "phonetic",
+            "familiarity",
+            "correct_count",
+            "wrong_count",
+            "book_names",
+            "chapter_names",
+            "source_url",
+            "created_at",
+        ],
+    )
+    writer.writeheader()
+
+    for word in words:
+        chapters = word.chapters or []
+        book_names = []
+        chapter_names = []
+
+        for chapter in chapters:
+            if chapter.book and chapter.book.name not in book_names:
+                book_names.append(chapter.book.name)
+            if chapter.name not in chapter_names:
+                chapter_names.append(chapter.name)
+
+        writer.writerow({
+            "id": word.id,
+            "word": word.word,
+            "chinese_meaning": word.chinese_meaning or "",
+            "part_of_speech": word.part_of_speech or "",
+            "phonetic": word.phonetic or "",
+            "familiarity": word.familiarity if word.familiarity is not None else "",
+            "correct_count": word.correct_count,
+            "wrong_count": word.wrong_count,
+            "book_names": ";".join(book_names),
+            "chapter_names": ";".join(chapter_names),
+            "source_url": word.source_url or "",
+            "created_at": word.created_at,
+        })
+
+    return Response(
+        content=output.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="vocab_words.csv"',
+        },
     )
 
 
@@ -211,6 +296,96 @@ def mixed_quiz_setup_page(
             "error": error,
         }
     )
+
+
+@app.get("/random-quiz-setup")
+def random_quiz_setup_page(
+    request: Request,
+    error: Optional[str] = None,
+):
+    return templates.TemplateResponse(
+        name="random_quiz_setup.html",
+        request=request,
+        context={
+            "error": error,
+        }
+    )
+
+
+@app.post("/random-quiz-start")
+def random_quiz_start(
+    total_count: int = Form(20),
+    db: Session = Depends(get_db)
+):
+    total_count = max(total_count, 1)
+    selected_words = crud.get_random_review_words(db, total_count)
+
+    if not selected_words:
+        return RedirectResponse(
+            url="/random-quiz-setup?error=no_words",
+            status_code=303,
+        )
+
+    selected_words = [word for word in selected_words if word.chapters]
+    if not selected_words:
+        return RedirectResponse(
+            url="/random-quiz-setup?error=no_chapter",
+            status_code=303,
+        )
+
+    selected_word_ids = [word.id for word in selected_words]
+    selected_word_ids_text = ",".join(str(word_id) for word_id in selected_word_ids)
+    word_id_to_chapter_id = {}
+
+    for word in selected_words:
+        if word.chapters:
+            word_id_to_chapter_id[word.id] = word.chapters[0].id
+
+    if not word_id_to_chapter_id:
+        return RedirectResponse(
+            url="/random-quiz-setup?error=no_chapter",
+            status_code=303,
+        )
+
+    chapter_mix = {
+        "word_id_to_chapter_id": {
+            str(word_id): chapter_id
+            for word_id, chapter_id in word_id_to_chapter_id.items()
+        },
+    }
+    review_session = crud.create_review_session(
+        db=db,
+        chapter_id=None,
+        total_count=len(selected_word_ids),
+        selected_word_ids=selected_word_ids_text,
+        mode="random",
+        chapter_mix=json.dumps(chapter_mix, ensure_ascii=False),
+    )
+    first_chapter_id = next(
+        (
+            word_id_to_chapter_id[word_id]
+            for word_id in selected_word_ids
+            if word_id in word_id_to_chapter_id
+        ),
+        None,
+    )
+    if first_chapter_id is None:
+        return RedirectResponse(
+            url="/random-quiz-setup?error=no_chapter",
+            status_code=303,
+        )
+    query = {
+        "chapter_id": first_chapter_id,
+        "count": len(selected_word_ids),
+        "word_ids": selected_word_ids_text,
+        "session_id": review_session.id,
+        "current_index": 0,
+        "done": 0,
+        "correct": 0,
+        "wrong": 0,
+    }
+
+    return RedirectResponse(url=f"/quiz-page?{urlencode(query)}", status_code=303)
 
 
 @app.post("/mixed-quiz-start")
@@ -997,6 +1172,7 @@ def quiz_page(
                 "wrong": wrong,
                 "word_ids": ",".join(str(word_id) for word_id in selected_word_ids),
                 "session_id": session_id,
+                "session_mode": review_session.mode if review_session else "single",
             }
         )
 
@@ -1175,6 +1351,6 @@ def quiz_result_page(
             "wrong": wrong,
             "word_ids": word_ids,
             "session_id": session_id,
-            "is_mixed": review_session.mode == "mixed" if review_session else False,
+            "session_mode": review_session.mode if review_session else "single",
         }
     )

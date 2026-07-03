@@ -239,6 +239,7 @@
         <a class="button-link" href="/review-sessions">查看複習紀錄</a>
         <a class="button-link" href="/review-stats">查看複習統計</a>
         <a class="button-link" href="/mixed-quiz-setup">混合章節測驗</a>
+        <a class="button-link" href="/random-quiz-setup">隨機測驗</a>
     </header>
 
     {% if error == "word_not_found" %}
@@ -253,6 +254,16 @@
             {% if added is not none %}新增 {{ added }} 筆。{% endif %}
             {% if skipped is not none %}已存在並加入章節 {{ skipped }} 筆。{% endif %}
             {% if failed %}查不到：{{ failed }}{% endif %}
+        </div>
+    {% endif %}
+
+    {% if backup_success %}
+        <div class="notice success">
+            資料庫備份完成。
+        </div>
+    {% elif backup_error == "db_not_found" %}
+        <div class="notice error">
+            找不到 vocab.db，無法備份資料庫。
         </div>
     {% endif %}
 
@@ -275,6 +286,23 @@
             這個章節底下還有單字，不能刪除。
         </div>
     {% endif %}
+
+    <section class="grid">
+        <details class="panel" open>
+            <summary>資料管理</summary>
+            <div class="panel-body">
+                <div class="inline-actions">
+                    <form method="post" action="/backup-db">
+                        <button type="submit">備份資料庫</button>
+                    </form>
+                    <a class="button-link" href="/export-words.csv">匯出單字 CSV</a>
+                    <a class="button-link" href="/library">前往單字庫</a>
+                    <a class="button-link" href="/review-sessions">查看複習紀錄</a>
+                    <a class="button-link" href="/review-stats">查看複習統計</a>
+                </div>
+            </div>
+        </details>
+    </section>
 
     <section class="grid">
         <details class="panel">

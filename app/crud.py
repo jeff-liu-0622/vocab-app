@@ -145,6 +145,15 @@ def get_words(db: Session):
     return db.query(models.Word).order_by(models.Word.id.desc()).all()
 
 
+def get_words_for_export(db: Session):
+    return (
+        db.query(models.Word)
+        .options(joinedload(models.Word.chapters).joinedload(models.Chapter.book))
+        .order_by(models.Word.id.asc())
+        .all()
+    )
+
+
 def get_word(db: Session, word_id: int):
     return db.query(models.Word).filter(models.Word.id == word_id).first()
 
@@ -172,6 +181,35 @@ def get_review_words_by_chapter(db: Session, chapter_id: int, count: int):
         .all()
     )
 
+    max_count = min(count, len(words))
+    weak_words = [word for word in words if word.familiarity <= 2]
+    review_words = [word for word in words if word.familiarity > 2]
+
+    weak_count = min(round(max_count * 0.7), len(weak_words))
+    review_count = min(max_count - weak_count, len(review_words))
+    selected_words = []
+
+    if weak_count > 0:
+        selected_words.extend(random.sample(weak_words, weak_count))
+
+    if review_count > 0:
+        selected_words.extend(random.sample(review_words, review_count))
+
+    if len(selected_words) < max_count:
+        selected_ids = {word.id for word in selected_words}
+        remaining_words = [word for word in words if word.id not in selected_ids]
+        remaining_count = min(max_count - len(selected_words), len(remaining_words))
+        selected_words.extend(random.sample(remaining_words, remaining_count))
+
+    random.shuffle(selected_words)
+    return selected_words
+
+
+def get_random_review_words(db: Session, count: int):
+    if count <= 0:
+        return []
+
+    words = db.query(models.Word).all()
     max_count = min(count, len(words))
     weak_words = [word for word in words if word.familiarity <= 2]
     review_words = [word for word in words if word.familiarity > 2]
