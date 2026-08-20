@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>片語測驗結果 - Vocab App</title>
+    <style>
+        body { margin: 0; background: #f6f7f8; color: #202124; font-family: Arial, "Microsoft JhengHei", sans-serif; line-height: 1.6; }
+        main { max-width: 640px; margin: 0 auto; padding: 28px 20px 48px; }
+        a { color: #2563eb; text-decoration: none; }
+        .panel { background: #fff; border: 1px solid #d8dee4; border-radius: 8px; padding: 22px; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .stat { padding: 14px; border: 1px solid #d8dee4; border-radius: 8px; text-align: center; }
+        .stat strong { display: block; font-size: 28px; }
+        .button-link { display: inline-block; margin-top: 16px; padding: 10px 12px; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 700; }
+        .muted { color: #656d76; font-size: 14px; }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+    <section class="panel">
+        <h1>片語測驗完成</h1>
+        <p class="muted">{{ chapter.book.name }} - {{ chapter.name }}</p>
+        <div class="stats">
+            <div class="stat"><strong>{{ done }}</strong>已完成</div>
+            <div class="stat"><strong>{{ correct }}</strong>答對</div>
+            <div class="stat"><strong>{{ wrong }}</strong>答錯</div>
+        </div>
+        <a class="button-link" href="/expression-quiz-setup">再練一次</a>
+        <a class="button-link" href="/expressions">回片語庫</a>
+    </section>
+</main>
+</body>
+</html>

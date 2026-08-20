@@ -114,7 +114,11 @@
     <section class="panel">
         <h1>複習詳情</h1>
         <p class="muted">
-            {% if review_session.mode == "random" %}
+            {% if review_session.mode == "random_weighted" %}
+                智慧隨機測驗
+            {% elif review_session.mode == "random_pure" %}
+                純隨機測驗
+            {% elif review_session.mode == "random" %}
                 隨機測驗
             {% elif review_session.mode == "mixed" %}
                 混合章節

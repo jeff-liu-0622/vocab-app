@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>片語挖空測驗 - Vocab App</title>
+    <style>
+        body { margin: 0; background: #f6f7f8; color: #202124; font-family: Arial, "Microsoft JhengHei", sans-serif; line-height: 1.6; }
+        main { max-width: 640px; margin: 0 auto; padding: 28px 20px 48px; }
+        a { color: #2563eb; text-decoration: none; }
+        .panel { background: #fff; border: 1px solid #d8dee4; border-radius: 8px; padding: 22px; }
+        label { display: block; margin: 14px 0 6px; font-weight: 700; }
+        input, select, button { width: 100%; padding: 10px 12px; border: 1px solid #d8dee4; border-radius: 6px; font: inherit; }
+        button { margin-top: 16px; border-color: #2563eb; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
+        .notice { margin-bottom: 16px; padding: 12px 14px; border: 1px solid #fecdca; border-radius: 8px; background: #fef3f2; color: #b42318; }
+        .muted { color: #656d76; font-size: 14px; }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a> · <a href="/expressions">片語庫</a></p>
+    <section class="panel">
+        <h1>片語挖空測驗</h1>
+        <p class="muted">選一個章節，練習固定搭配或介系詞挖空題。</p>
+
+        {% if error == "no_expressions" %}
+            <div class="notice">這個章節目前沒有片語。</div>
+        {% endif %}
+
+        <form method="get" action="/expression-quiz-page">
+            <label>章節</label>
+            <select name="chapter_id" required {% if not chapters %}disabled{% endif %}>
+                {% for chapter in chapters %}
+                    <option value="{{ chapter.id }}">{{ chapter.book.name }} - {{ chapter.name }}</option>
+                {% endfor %}
+            </select>
+
+            <label>題數</label>
+            <input type="number" name="count" value="10" min="1" max="100">
+
+            <button type="submit" {% if not chapters %}disabled{% endif %}>開始片語測驗</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -77,6 +77,25 @@
             font: inherit;
         }
 
+        .mode-option {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            margin: 10px 0;
+            padding: 12px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+        }
+
+        .mode-option input {
+            width: auto;
+            margin-top: 6px;
+        }
+
+        .mode-option label {
+            margin: 0;
+        }
+
         button {
             margin-top: 16px;
             border-color: var(--accent);
@@ -104,6 +123,22 @@
         <form method="post" action="/random-quiz-start">
             <label>總題數</label>
             <input type="number" name="total_count" value="20" min="1" max="100">
+
+            <label>測驗模式</label>
+            <div class="mode-option">
+                <input id="random_mode_weighted" type="radio" name="random_mode" value="weighted" checked>
+                <label for="random_mode_weighted">
+                    智慧隨機，偏向不熟單字
+                    <span class="muted">70% 從 familiarity &lt;= 2 抽，30% 從 familiarity &gt; 2 抽。</span>
+                </label>
+            </div>
+            <div class="mode-option">
+                <input id="random_mode_pure" type="radio" name="random_mode" value="pure">
+                <label for="random_mode_pure">
+                    純隨機，所有單字機率相同
+                    <span class="muted">完全不看 familiarity，所有單字等機率抽題。</span>
+                </label>
+            </div>
 
             <button type="submit">開始隨機測驗</button>
         </form>

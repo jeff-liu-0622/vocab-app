@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>片語庫 - Vocab App</title>
+    <style>
+        body { margin: 0; background: #f6f7f8; color: #202124; font-family: Arial, "Microsoft JhengHei", sans-serif; line-height: 1.6; }
+        main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; }
+        a { color: #2563eb; text-decoration: none; }
+        details { margin: 12px 0; }
+        summary { cursor: pointer; font-weight: 800; padding: 10px 12px; background: #fff; border: 1px solid #d8dee4; border-radius: 8px; }
+        .chapter { margin-left: 16px; }
+        .item { margin: 10px 0; padding: 14px; background: #fff; border: 1px solid #d8dee4; border-radius: 8px; }
+        .muted { color: #656d76; font-size: 14px; }
+        .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        button, .button-link { display: inline-block; width: auto; padding: 8px 10px; border: 1px solid #2563eb; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+        .danger { border-color: #b42318; background: #b42318; }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+    <h1>片語庫</h1>
+    <p><a class="button-link" href="/expressions/new">新增片語 / 搭配</a></p>
+
+    {% if not expressions %}
+        <p class="muted">目前還沒有片語。</p>
+    {% endif %}
+
+    {% for book in books %}
+        <details open>
+            <summary>{{ book.name }}</summary>
+            {% if not book.chapters %}
+                <p class="muted chapter">這個分類目前沒有章節。</p>
+            {% else %}
+                {% for chapter in book.chapters %}
+                    <details class="chapter">
+                        <summary>{{ chapter.name }} <span class="muted">({{ chapter.expressions|length }} 個片語)</span></summary>
+                        {% if not chapter.expressions %}
+                            <p class="muted">這個章節目前沒有片語。</p>
+                        {% else %}
+                            {% for item in chapter.expressions %}
+                                <div class="item">
+                                    <h2>{{ item.expression }}</h2>
+                                    <p><strong>題目：</strong>{{ item.prompt_text }}</p>
+                                    <p><strong>答案：</strong>{{ item.answer }}</p>
+                                    <p><strong>中文：</strong>{{ item.chinese_meaning or "未填" }}</p>
+                                    {% if item.note %}<p><strong>補充：</strong>{{ item.note }}</p>{% endif %}
+                                    <p class="muted">
+                                        熟悉度 {{ "%.1f"|format(item.familiarity or 0) }} ·
+                                        答對 {{ item.correct_count }} ·
+                                        答錯 {{ item.wrong_count }}
+                                    </p>
+                                    <div class="actions">
+                                        <a class="button-link" href="/expressions/{{ item.id }}/edit">編輯</a>
+                                        <form method="post" action="/expressions/{{ item.id }}/delete">
+                                            <button class="danger" type="submit">刪除</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    </details>
+                {% endfor %}
+            {% endif %}
+        </details>
+    {% endfor %}
+</main>
+</body>
+</html>

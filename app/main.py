@@ -144,6 +144,346 @@ def library_page(
     )
 
 
+@app.get("/expressions")
+def expression_library_page(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    return templates.TemplateResponse(
+        name="expression_library.html",
+        request=request,
+        context={
+            "books": crud.get_books(db),
+            "expressions": crud.get_expressions(db),
+        }
+    )
+
+
+@app.get("/expressions/new")
+def new_expression_page(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    return templates.TemplateResponse(
+        name="add_expression.html",
+        request=request,
+        context={
+            "books": crud.get_books(db),
+            "chapters": crud.get_chapters(db),
+        }
+    )
+
+
+@app.post("/expressions/create")
+def create_expression_from_web(
+    expression: str = Form(...),
+    prompt_text: str = Form(...),
+    answer: str = Form(...),
+    chinese_meaning: str = Form(""),
+    note: str = Form(""),
+    familiarity: float = Form(0.0),
+    chapter_id: int = Form(...),
+    db: Session = Depends(get_db)
+):
+    if crud.get_chapter(db, chapter_id) is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    expression_data = schemas.ExpressionCreate(
+        expression=expression,
+        prompt_text=prompt_text,
+        answer=answer,
+        chinese_meaning=chinese_meaning,
+        note=note,
+        familiarity=clamp_familiarity(familiarity),
+        chapter_id=chapter_id,
+    )
+    crud.create_expression(db, expression_data)
+    return RedirectResponse(url="/expressions", status_code=303)
+
+
+@app.get("/expressions/{expression_id}/edit")
+def edit_expression_page(
+    request: Request,
+    expression_id: int,
+    db: Session = Depends(get_db)
+):
+    expression = crud.get_expression(db, expression_id)
+    if expression is None:
+        raise HTTPException(status_code=404, detail="Expression not found")
+
+    return templates.TemplateResponse(
+        name="edit_expression.html",
+        request=request,
+        context={
+            "expression": expression,
+            "books": crud.get_books(db),
+            "chapters": crud.get_chapters(db),
+        }
+    )
+
+
+@app.post("/expressions/{expression_id}/update")
+def update_expression_from_web(
+    expression_id: int,
+    expression: str = Form(...),
+    prompt_text: str = Form(...),
+    answer: str = Form(...),
+    chinese_meaning: str = Form(""),
+    note: str = Form(""),
+    familiarity: float = Form(0.0),
+    chapter_id: int = Form(...),
+    db: Session = Depends(get_db)
+):
+    if crud.get_chapter(db, chapter_id) is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    expression_data = schemas.ExpressionCreate(
+        expression=expression,
+        prompt_text=prompt_text,
+        answer=answer,
+        chinese_meaning=chinese_meaning,
+        note=note,
+        familiarity=clamp_familiarity(familiarity),
+        chapter_id=chapter_id,
+    )
+    updated_expression = crud.update_expression(db, expression_id, expression_data)
+    if updated_expression is None:
+        raise HTTPException(status_code=404, detail="Expression not found")
+
+    return RedirectResponse(url="/expressions", status_code=303)
+
+
+@app.post("/expressions/{expression_id}/delete")
+def delete_expression_from_web(
+    expression_id: int,
+    db: Session = Depends(get_db)
+):
+    expression = crud.delete_expression(db, expression_id)
+    if expression is None:
+        raise HTTPException(status_code=404, detail="Expression not found")
+
+    return RedirectResponse(url="/expressions", status_code=303)
+
+
+@app.get("/expression-quiz-setup")
+def expression_quiz_setup_page(
+    request: Request,
+    error: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    return templates.TemplateResponse(
+        name="expression_quiz_setup.html",
+        request=request,
+        context={
+            "books": crud.get_books(db),
+            "chapters": crud.get_chapters(db),
+            "error": error,
+        }
+    )
+
+
+@app.get("/expression-quiz-page")
+def expression_quiz_page(
+    request: Request,
+    chapter_id: int,
+    count: int = 10,
+    expression_ids: str = "",
+    current_index: int = 0,
+    done: int = 0,
+    correct: int = 0,
+    wrong: int = 0,
+    db: Session = Depends(get_db)
+):
+    chapter = crud.get_chapter(db, chapter_id)
+    if chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    selected_expression_ids = parse_word_ids(expression_ids)
+    if not selected_expression_ids:
+        review_items = crud.get_expression_review_items_by_chapter(db, chapter_id, count)
+        if review_items is None:
+            raise HTTPException(status_code=404, detail="Chapter not found")
+
+        if not review_items:
+            return templates.TemplateResponse(
+                name="expression_quiz.html",
+                request=request,
+                context={
+                    "chapter": chapter,
+                    "expression": None,
+                    "count": count,
+                    "expression_ids": "",
+                    "current_index": 0,
+                    "current": 0,
+                    "total": 0,
+                    "done": done,
+                    "correct": correct,
+                    "wrong": wrong,
+                    "show_answer": False,
+                    "user_answer": "",
+                }
+            )
+
+        selected_expression_ids = [item.id for item in review_items]
+        query = {
+            "chapter_id": chapter_id,
+            "count": len(selected_expression_ids),
+            "expression_ids": ",".join(str(item_id) for item_id in selected_expression_ids),
+            "current_index": 0,
+            "done": 0,
+            "correct": 0,
+            "wrong": 0,
+        }
+        return RedirectResponse(url=f"/expression-quiz-page?{urlencode(query)}", status_code=303)
+
+    total = len(selected_expression_ids)
+    if current_index >= total:
+        query = {
+            "chapter_id": chapter_id,
+            "count": total,
+            "done": done,
+            "correct": correct,
+            "wrong": wrong,
+        }
+        return RedirectResponse(url=f"/expression-quiz-result?{urlencode(query)}", status_code=303)
+
+    expression = crud.get_expression(db, selected_expression_ids[current_index])
+    return templates.TemplateResponse(
+        name="expression_quiz.html",
+        request=request,
+        context={
+            "chapter": chapter,
+            "expression": expression,
+            "count": count,
+            "expression_ids": ",".join(str(item_id) for item_id in selected_expression_ids),
+            "current_index": current_index,
+            "current": current_index + 1,
+            "total": total,
+            "done": done,
+            "correct": correct,
+            "wrong": wrong,
+            "show_answer": False,
+            "user_answer": "",
+        }
+    )
+
+
+@app.post("/expression-quiz/check")
+def check_expression_answer(
+    request: Request,
+    expression_id: int = Form(...),
+    chapter_id: int = Form(...),
+    count: int = Form(10),
+    expression_ids: str = Form(...),
+    current_index: int = Form(0),
+    done: int = Form(0),
+    correct: int = Form(0),
+    wrong: int = Form(0),
+    user_answer: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    expression = crud.get_expression(db, expression_id)
+    chapter = crud.get_chapter(db, chapter_id)
+    selected_expression_ids = parse_word_ids(expression_ids)
+
+    if expression is None or chapter is None:
+        raise HTTPException(status_code=404, detail="Expression or chapter not found")
+
+    return templates.TemplateResponse(
+        name="expression_quiz.html",
+        request=request,
+        context={
+            "chapter": chapter,
+            "expression": expression,
+            "count": count,
+            "expression_ids": expression_ids,
+            "current_index": current_index,
+            "current": current_index + 1,
+            "total": len(selected_expression_ids),
+            "done": done,
+            "correct": correct,
+            "wrong": wrong,
+            "show_answer": True,
+            "user_answer": user_answer,
+        }
+    )
+
+
+@app.post("/expression-quiz/grade")
+def grade_expression_answer(
+    expression_id: int = Form(...),
+    chapter_id: int = Form(...),
+    count: int = Form(10),
+    expression_ids: str = Form(...),
+    current_index: int = Form(0),
+    done: int = Form(0),
+    correct: int = Form(0),
+    wrong: int = Form(0),
+    is_correct: bool = Form(...),
+    db: Session = Depends(get_db)
+):
+    expression = crud.get_expression(db, expression_id)
+    if expression is None:
+        raise HTTPException(status_code=404, detail="Expression not found")
+
+    done += 1
+    if is_correct:
+        correct += 1
+        expression.correct_count += 1
+        expression.familiarity = clamp_familiarity((expression.familiarity or 0.0) + 0.5)
+    else:
+        wrong += 1
+        expression.wrong_count += 1
+        expression.familiarity = clamp_familiarity((expression.familiarity or 0.0) - 0.7)
+
+    db.commit()
+    next_index = max(current_index, 0) + 1
+    selected_expression_ids = parse_word_ids(expression_ids)
+
+    query = {
+        "chapter_id": chapter_id,
+        "count": count,
+        "done": done,
+        "correct": correct,
+        "wrong": wrong,
+    }
+    if next_index >= len(selected_expression_ids):
+        return RedirectResponse(url=f"/expression-quiz-result?{urlencode(query)}", status_code=303)
+
+    query.update({
+        "expression_ids": expression_ids,
+        "current_index": next_index,
+    })
+    return RedirectResponse(url=f"/expression-quiz-page?{urlencode(query)}", status_code=303)
+
+
+@app.get("/expression-quiz-result")
+def expression_quiz_result_page(
+    request: Request,
+    chapter_id: int,
+    count: int = 10,
+    done: int = 0,
+    correct: int = 0,
+    wrong: int = 0,
+    db: Session = Depends(get_db)
+):
+    chapter = crud.get_chapter(db, chapter_id)
+    if chapter is None:
+        raise HTTPException(status_code=404, detail="Chapter not found")
+
+    return templates.TemplateResponse(
+        name="expression_quiz_result.html",
+        request=request,
+        context={
+            "chapter": chapter,
+            "count": count,
+            "done": done,
+            "correct": correct,
+            "wrong": wrong,
+        }
+    )
+
+
 @app.post("/backup-db")
 def backup_database():
     if not DB_PATH.exists():
@@ -315,10 +655,19 @@ def random_quiz_setup_page(
 @app.post("/random-quiz-start")
 def random_quiz_start(
     total_count: int = Form(20),
+    random_mode: str = Form("weighted"),
     db: Session = Depends(get_db)
 ):
     total_count = max(total_count, 1)
-    selected_words = crud.get_random_review_words(db, total_count)
+    if random_mode not in {"weighted", "pure"}:
+        random_mode = "weighted"
+
+    if random_mode == "pure":
+        selected_words = crud.get_pure_random_review_words(db, total_count)
+        session_mode = "random_pure"
+    else:
+        selected_words = crud.get_random_review_words(db, total_count)
+        session_mode = "random_weighted"
 
     if not selected_words:
         return RedirectResponse(
@@ -358,7 +707,7 @@ def random_quiz_start(
         chapter_id=None,
         total_count=len(selected_word_ids),
         selected_word_ids=selected_word_ids_text,
-        mode="random",
+        mode=session_mode,
         chapter_mix=json.dumps(chapter_mix, ensure_ascii=False),
     )
     first_chapter_id = next(
@@ -396,19 +745,22 @@ async def mixed_quiz_start(
     form = await request.form()
     selected_chapter_ids = []
 
-    for raw_chapter_id in form.getlist("chapter_id"):
+    for key, value in form.items():
+        if not key.startswith("weight_"):
+            continue
+
         try:
-            chapter_id = int(raw_chapter_id)
+            chapter_id = int(key.removeprefix("weight_"))
         except ValueError:
             continue
 
         try:
-            ratio = int(float(form.get(f"ratio_{chapter_id}", 0)))
+            weight = int(float(value or 0))
         except ValueError:
-            ratio = 0
+            weight = 0
 
-        if ratio > 0:
-            selected_chapter_ids.append((chapter_id, ratio))
+        if weight > 0:
+            selected_chapter_ids.append((chapter_id, weight))
 
     try:
         total_count = int(form.get("total_count", 20))

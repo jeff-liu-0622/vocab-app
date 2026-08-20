@@ -55,6 +55,34 @@ class WordRead(BaseModel):
     class Config:
         from_attributes = True
 
+
+class ExpressionCreate(BaseModel):
+    expression: str
+    prompt_text: str
+    answer: str
+    chinese_meaning: Optional[str] = None
+    note: Optional[str] = None
+    familiarity: float = 0.0
+    chapter_id: Optional[int] = None
+
+
+class ExpressionRead(BaseModel):
+    id: int
+    expression: str
+    prompt_text: str
+    answer: str
+    chinese_meaning: Optional[str]
+    note: Optional[str]
+    familiarity: float
+    correct_count: int
+    wrong_count: int
+    created_at: datetime
+    chapters: list[ChapterRead] = []
+
+    class Config:
+        from_attributes = True
+
+
 class ReviewAnswer(BaseModel):
     word_id: int
     is_correct: bool

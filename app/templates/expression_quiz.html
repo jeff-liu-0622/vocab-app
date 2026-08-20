@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>片語挖空測驗 - Vocab App</title>
+    <style>
+        body { margin: 0; background: #f6f7f8; color: #202124; font-family: Arial, "Microsoft JhengHei", sans-serif; line-height: 1.6; }
+        main { max-width: 760px; margin: 0 auto; padding: 28px 20px 48px; }
+        a { color: #2563eb; text-decoration: none; }
+        .panel { background: #fff; border: 1px solid #d8dee4; border-radius: 8px; padding: 22px; }
+        .stats, .shortcut-hints, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .stats, .shortcut-hints { margin-bottom: 18px; }
+        .stat, .shortcut-hints span { padding: 6px 10px; border: 1px solid #d8dee4; border-radius: 999px; background: #fff; color: #656d76; font-size: 14px; }
+        .prompt { margin: 14px 0; font-size: 34px; font-weight: 800; }
+        .muted { color: #656d76; font-size: 14px; }
+        input, button { width: 100%; padding: 11px 12px; border: 1px solid #d8dee4; border-radius: 6px; font: inherit; }
+        label { display: block; margin: 18px 0 6px; font-weight: 700; }
+        button { margin-top: 12px; border-color: #2563eb; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
+        .answer-box { margin-top: 18px; padding: 14px; border-radius: 8px; background: #f0f2f5; }
+        .actions { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; }
+        .correct { border-color: #197a43; background: #197a43; }
+        .wrong { border-color: #b42318; background: #b42318; }
+        @media (max-width: 560px) { .actions { display: block; } }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a></p>
+    <h1>片語挖空測驗</h1>
+    <p class="muted">{{ chapter.book.name }} - {{ chapter.name }}</p>
+
+    <div class="stats">
+        <span class="stat">已完成 {{ done }}</span>
+        <span class="stat">答對 {{ correct }}</span>
+        <span class="stat">答錯 {{ wrong }}</span>
+        {% if total %}<span class="stat">第 {{ current }} / {{ total }} 題</span>{% endif %}
+    </div>
+
+    <div class="shortcut-hints">
+        <span><kbd>Enter</kbd>：看答案</span>
+        <span><kbd>R</kbd>：答對</span>
+        <span><kbd>F</kbd>：答錯</span>
+    </div>
+
+    {% if not expression %}
+        <section class="panel">
+            <h2>沒有可複習的片語</h2>
+            <p class="muted">這個章節目前沒有片語。你可以先新增片語 / 搭配。</p>
+            <p><a href="/expressions/new">新增片語 / 搭配</a></p>
+        </section>
+    {% else %}
+        <section class="panel">
+            <p class="muted">看挖空題，輸入你覺得正確的搭配答案。</p>
+            <div class="prompt">{{ expression.prompt_text }}</div>
+            <p><strong>中文：</strong>{{ expression.chinese_meaning or "未填" }}</p>
+
+            {% if show_answer %}
+                <div class="answer-box">
+                    <p><strong>你的答案：</strong>{{ user_answer }}</p>
+                    <p><strong>正確答案：</strong>{{ expression.answer }}</p>
+                    <p><strong>完整片語：</strong>{{ expression.expression }}</p>
+                    {% if expression.note %}<p><strong>補充：</strong>{{ expression.note }}</p>{% endif %}
+                </div>
+
+                <div class="actions">
+                    <form method="post" action="/expression-quiz/grade">
+                        <input type="hidden" name="expression_id" value="{{ expression.id }}">
+                        <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
+                        <input type="hidden" name="count" value="{{ count }}">
+                        <input type="hidden" name="expression_ids" value="{{ expression_ids }}">
+                        <input type="hidden" name="current_index" value="{{ current_index }}">
+                        <input type="hidden" name="done" value="{{ done }}">
+                        <input type="hidden" name="correct" value="{{ correct }}">
+                        <input type="hidden" name="wrong" value="{{ wrong }}">
+                        <input type="hidden" name="is_correct" value="true">
+                        <button id="correct-button" type="submit" class="correct">我答對了</button>
+                    </form>
+
+                    <form method="post" action="/expression-quiz/grade">
+                        <input type="hidden" name="expression_id" value="{{ expression.id }}">
+                        <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
+                        <input type="hidden" name="count" value="{{ count }}">
+                        <input type="hidden" name="expression_ids" value="{{ expression_ids }}">
+                        <input type="hidden" name="current_index" value="{{ current_index }}">
+                        <input type="hidden" name="done" value="{{ done }}">
+                        <input type="hidden" name="correct" value="{{ correct }}">
+                        <input type="hidden" name="wrong" value="{{ wrong }}">
+                        <input type="hidden" name="is_correct" value="false">
+                        <button id="wrong-button" type="submit" class="wrong">我答錯了</button>
+                    </form>
+                </div>
+            {% else %}
+                <form id="check-answer-form" method="post" action="/expression-quiz/check">
+                    <input type="hidden" name="expression_id" value="{{ expression.id }}">
+                    <input type="hidden" name="chapter_id" value="{{ chapter.id }}">
+                    <input type="hidden" name="count" value="{{ count }}">
+                    <input type="hidden" name="expression_ids" value="{{ expression_ids }}">
+                    <input type="hidden" name="current_index" value="{{ current_index }}">
+                    <input type="hidden" name="done" value="{{ done }}">
+                    <input type="hidden" name="correct" value="{{ correct }}">
+                    <input type="hidden" name="wrong" value="{{ wrong }}">
+
+                    <label>答案</label>
+                    <input type="text" name="user_answer" placeholder="例如 with" autofocus required>
+
+                    <button type="submit">看答案</button>
+                </form>
+            {% endif %}
+        </section>
+    {% endif %}
+</main>
+<script>
+    document.addEventListener("keydown", function (event) {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+
+        var activeElement = document.activeElement;
+        var activeTag = activeElement ? activeElement.tagName : "";
+        var isEditing = ["INPUT", "TEXTAREA", "SELECT"].includes(activeTag);
+
+        if (event.key === "Enter") {
+            var checkAnswerForm = document.getElementById("check-answer-form");
+            if (checkAnswerForm && !event.shiftKey) {
+                event.preventDefault();
+                checkAnswerForm.requestSubmit();
+            }
+            return;
+        }
+
+        if (isEditing) {
+            return;
+        }
+
+        var key = event.key.toLowerCase();
+        if (key === "r") {
+            var correctButton = document.getElementById("correct-button");
+            if (correctButton) {
+                event.preventDefault();
+                correctButton.click();
+            }
+        } else if (key === "f") {
+            var wrongButton = document.getElementById("wrong-button");
+            if (wrongButton) {
+                event.preventDefault();
+                wrongButton.click();
+            }
+        }
+    });
+</script>
+</body>
+</html>

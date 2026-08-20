@@ -84,7 +84,7 @@ def delete_chapter_if_empty(db: Session, chapter_id: int):
     if chapter is None:
         return None, "not_found"
 
-    if chapter.words:
+    if chapter.words or chapter.expressions:
         return None, "not_empty"
 
     db.delete(chapter)
@@ -205,6 +205,122 @@ def get_review_words_by_chapter(db: Session, chapter_id: int, count: int):
     return selected_words
 
 
+def create_expression(db: Session, expression_data: schemas.ExpressionCreate):
+    data = expression_data.model_dump()
+    chapter_id = data.pop("chapter_id", None)
+    chapter = get_chapter(db, chapter_id) if chapter_id is not None else None
+
+    data["expression"] = data["expression"].strip()
+    data["prompt_text"] = data["prompt_text"].strip()
+    data["answer"] = data["answer"].strip()
+    db_expression = models.Expression(**data)
+
+    if chapter is not None:
+        db_expression.chapters.append(chapter)
+
+    db.add(db_expression)
+    db.commit()
+    db.refresh(db_expression)
+    return db_expression
+
+
+def get_expression(db: Session, expression_id: int):
+    return (
+        db.query(models.Expression)
+        .options(joinedload(models.Expression.chapters).joinedload(models.Chapter.book))
+        .filter(models.Expression.id == expression_id)
+        .first()
+    )
+
+
+def get_expressions(db: Session):
+    return (
+        db.query(models.Expression)
+        .options(joinedload(models.Expression.chapters).joinedload(models.Chapter.book))
+        .order_by(models.Expression.id.desc())
+        .all()
+    )
+
+
+def update_expression(db: Session, expression_id: int, expression_data: schemas.ExpressionCreate):
+    expression = get_expression(db, expression_id)
+
+    if expression is None:
+        return None
+
+    data = expression_data.model_dump()
+    chapter_id = data.pop("chapter_id", None)
+    chapter = get_chapter(db, chapter_id) if chapter_id is not None else None
+
+    for key, value in data.items():
+        setattr(expression, key, value.strip() if isinstance(value, str) else value)
+
+    expression.chapters.clear()
+    if chapter is not None:
+        expression.chapters.append(chapter)
+
+    db.commit()
+    db.refresh(expression)
+    return expression
+
+
+def delete_expression(db: Session, expression_id: int):
+    expression = get_expression(db, expression_id)
+
+    if expression is None:
+        return None
+
+    db.delete(expression)
+    db.commit()
+    return expression
+
+
+def get_expressions_by_chapter(db: Session, chapter_id: int):
+    chapter = get_chapter(db, chapter_id)
+    if chapter is None:
+        return None
+    return chapter.expressions
+
+
+def get_expression_review_items_by_chapter(db: Session, chapter_id: int, count: int):
+    chapter = get_chapter(db, chapter_id)
+
+    if chapter is None:
+        return None
+
+    if count <= 0:
+        return []
+
+    expressions = (
+        db.query(models.Expression)
+        .join(models.expression_chapters)
+        .filter(models.expression_chapters.c.chapter_id == chapter_id)
+        .all()
+    )
+    max_count = min(count, len(expressions))
+    weak_items = [item for item in expressions if item.familiarity <= 2]
+    review_items = [item for item in expressions if item.familiarity > 2]
+
+    weak_count = min(round(max_count * 0.7), len(weak_items))
+    review_count = min(max_count - weak_count, len(review_items))
+    selected_items = []
+
+    if weak_count > 0:
+        selected_items.extend(random.sample(weak_items, weak_count))
+
+    if review_count > 0:
+        selected_items.extend(random.sample(review_items, review_count))
+
+    if len(selected_items) < max_count:
+        selected_ids = {item.id for item in selected_items}
+        remaining_items = [item for item in expressions if item.id not in selected_ids]
+        remaining_count = min(max_count - len(selected_items), len(remaining_items))
+        selected_items.extend(random.sample(remaining_items, remaining_count))
+
+    random.shuffle(selected_items)
+    return selected_items
+
+
 def get_random_review_words(db: Session, count: int):
     if count <= 0:
         return []
@@ -230,6 +346,21 @@ def get_random_review_words(db: Session, count: int):
         remaining_count = min(max_count - len(selected_words), len(remaining_words))
         selected_words.extend(random.sample(remaining_words, remaining_count))
 
+    random.shuffle(selected_words)
+    return selected_words
+
+
+def get_pure_random_review_words(db: Session, count: int):
+    if count <= 0:
+        return []
+
+    words = db.query(models.Word).all()
+    max_count = min(count, len(words))
+
+    if max_count <= 0:
+        return []
+
+    selected_words = random.sample(words, max_count)
     random.shuffle(selected_words)
     return selected_words
 
@@ -605,16 +736,13 @@ def get_review_stats(db: Session):
         reverse=True,
     )[:10]
     for session in sorted_sessions:
+        book_name, chapter_name = get_review_session_labels(session)
         recent_10_sessions.append({
             "id": session.id,
             "started_at": session.started_at,
             "completed_at": session.completed_at,
-            "book_name": (
-                session.chapter.book.name
-                if session.chapter is not None and session.chapter.book is not None
-                else "未分類"
-            ),
-            "chapter_name": session.chapter.name if session.chapter is not None else "未分類",
+            "book_name": book_name,
+            "chapter_name": chapter_name,
             "total_count": session.total_count or 0,
             "correct_count": session.correct_count or 0,
             "wrong_count": session.wrong_count or 0,
@@ -653,6 +781,25 @@ def get_recent_review_logs(db: Session, limit: int = 50):
         .limit(limit)
         .all()
     )
+
+
+def get_review_session_labels(session: models.ReviewSession):
+    if session.mode == "random_weighted":
+        return "智慧隨機測驗", "智慧隨機測驗"
+    if session.mode == "random_pure":
+        return "純隨機測驗", "純隨機測驗"
+    if session.mode == "random":
+        return "隨機測驗", "隨機測驗"
+    if session.mode == "mixed":
+        return "混合章節", "混合章節"
+
+    book_name = (
+        session.chapter.book.name
+        if session.chapter is not None and session.chapter.book is not None
+        else "未分類"
+    )
+    chapter_name = session.chapter.name if session.chapter is not None else "未分類"
+    return book_name, chapter_name
 
 
 def get_mixed_review_words(db: Session, request: schemas.MixedReviewRequest):

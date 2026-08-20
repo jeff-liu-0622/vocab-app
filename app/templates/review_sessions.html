@@ -122,7 +122,13 @@
                         <tr>
                             <td>{{ session.started_at }}</td>
                             <td>{{ session.completed_at or "尚未完成" }}</td>
-                            {% if session.mode == "random" %}
+                            {% if session.mode == "random_weighted" %}
+                                <td>智慧隨機測驗</td>
+                                <td>智慧隨機測驗</td>
+                            {% elif session.mode == "random_pure" %}
+                                <td>純隨機測驗</td>
+                                <td>純隨機測驗</td>
+                            {% elif session.mode == "random" %}
                                 <td>隨機測驗</td>
                                 <td>隨機測驗</td>
                             {% elif session.mode == "mixed" %}

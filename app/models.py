@@ -13,6 +13,14 @@ word_chapters = Table(
 )
 
 
+expression_chapters = Table(
+    "expression_chapters",
+    Base.metadata,
+    Column("expression_id", Integer, ForeignKey("expressions.id"), primary_key=True),
+    Column("chapter_id", Integer, ForeignKey("chapters.id"), primary_key=True),
+)
+
+
 class Word(Base):
     __tablename__ = "words"
 
@@ -33,6 +41,27 @@ class Word(Base):
         back_populates="words",
     )
     review_logs = relationship("ReviewLog", back_populates="word")
+
+
+class Expression(Base):
+    __tablename__ = "expressions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    expression = Column(String, nullable=False, index=True)
+    prompt_text = Column(Text, nullable=False)
+    answer = Column(String, nullable=False)
+    chinese_meaning = Column(Text, nullable=True)
+    note = Column(Text, nullable=True)
+    familiarity = Column(Float, default=0.0)
+    correct_count = Column(Integer, default=0)
+    wrong_count = Column(Integer, default=0)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    chapters = relationship(
+        "Chapter",
+        secondary=expression_chapters,
+        back_populates="expressions",
+    )
 
 
 class Book(Base):
@@ -56,6 +85,11 @@ class Chapter(Base):
     words = relationship(
         "Word",
         secondary=word_chapters,
+        back_populates="chapters",
+    )
+    expressions = relationship(
+        "Expression",
+        secondary=expression_chapters,
         back_populates="chapters",
     )
     review_logs = relationship("ReviewLog", back_populates="chapter")

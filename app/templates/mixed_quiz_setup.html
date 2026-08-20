@@ -85,11 +85,6 @@
             font: inherit;
         }
 
-        input[type="checkbox"] {
-            width: auto;
-            margin-right: 8px;
-        }
-
         button {
             margin-top: 18px;
             border-color: var(--accent);
@@ -100,6 +95,13 @@
         }
 
         .muted {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .weight-field label {
+            display: block;
+            margin-bottom: 4px;
             color: var(--muted);
             font-size: 14px;
         }
@@ -117,10 +119,10 @@
 
     <section class="panel">
         <h1>混合章節測驗</h1>
-        <p class="muted">勾選要混合的章節，比例會用來分配本輪題數。</p>
+        <p class="muted">設定每個章節的出題權重。權重 0 表示不加入測驗，5、3、2 和 50、30、20 的比例效果相同。</p>
 
         {% if error == "no_valid_chapter" %}
-            <div class="notice">請至少勾選一個章節，並設定大於 0 的比例。</div>
+            <div class="notice">請至少設定一個章節的出題權重。</div>
         {% elif error == "no_words" %}
             <div class="notice">選到的章節目前沒有可複習的單字。</div>
         {% endif %}
@@ -137,12 +139,16 @@
                     {% else %}
                         {% for chapter in book.chapters %}
                             <div class="chapter-row">
-                                <label>
-                                    <input type="checkbox" name="chapter_id" value="{{ chapter.id }}">
+                                <div>
+                                    <strong>
                                     {{ chapter.name }}
+                                    </strong>
                                     <span class="muted">({{ chapter.words|length }} 個單字)</span>
-                                </label>
-                                <input type="number" name="ratio_{{ chapter.id }}" value="0" min="0" step="1" placeholder="比例">
+                                </div>
+                                <div class="weight-field">
+                                    <label for="weight_{{ chapter.id }}">出題權重</label>
+                                    <input id="weight_{{ chapter.id }}" type="number" name="weight_{{ chapter.id }}" value="0" min="0" step="1" placeholder="權重 0 表示不加入測驗">
+                                </div>
                             </div>
                         {% endfor %}
                     {% endif %}

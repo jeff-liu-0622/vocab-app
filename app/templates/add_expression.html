@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>新增片語 / 搭配 - Vocab App</title>
+    <style>
+        body { margin: 0; background: #f6f7f8; color: #202124; font-family: Arial, "Microsoft JhengHei", sans-serif; line-height: 1.6; }
+        main { max-width: 760px; margin: 0 auto; padding: 28px 20px 48px; }
+        a { color: #2563eb; text-decoration: none; }
+        .panel { background: #fff; border: 1px solid #d8dee4; border-radius: 8px; padding: 22px; }
+        label { display: block; margin: 14px 0 6px; font-weight: 700; }
+        input, textarea, select, button { width: 100%; padding: 10px 12px; border: 1px solid #d8dee4; border-radius: 6px; font: inherit; }
+        textarea { min-height: 90px; resize: vertical; }
+        button { margin-top: 16px; border-color: #2563eb; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
+        .muted { color: #656d76; font-size: 14px; }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">回首頁</a> · <a href="/expressions">片語庫</a></p>
+    <section class="panel">
+        <h1>新增片語 / 搭配</h1>
+        <p class="muted">例如 expression 填 be satisfied with，prompt 填 be satisfied ___，answer 填 with。</p>
+
+        <form method="post" action="/expressions/create">
+            <label>完整片語</label>
+            <input type="text" name="expression" placeholder="be satisfied with" required>
+
+            <label>挖空題題目</label>
+            <input type="text" name="prompt_text" placeholder="be satisfied ___" required>
+
+            <label>答案</label>
+            <input type="text" name="answer" placeholder="with" required>
+
+            <label>中文意思</label>
+            <textarea name="chinese_meaning" placeholder="對……感到滿意"></textarea>
+
+            <label>補充說明</label>
+            <textarea name="note" placeholder="可填常見用法、注意事項"></textarea>
+
+            <label>熟悉度 0-5</label>
+            <input type="number" name="familiarity" value="0" min="0" max="5" step="0.1">
+
+            <label>章節</label>
+            <select name="chapter_id" required>
+                {% for chapter in chapters %}
+                    <option value="{{ chapter.id }}">{{ chapter.book.name }} - {{ chapter.name }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" {% if not chapters %}disabled{% endif %}>新增片語</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -120,7 +120,11 @@
 
     <section class="panel">
         <h1>這輪複習完成了</h1>
-        {% if session_mode == "random" %}
+        {% if session_mode == "random_weighted" %}
+            <p class="muted">智慧隨機測驗</p>
+        {% elif session_mode == "random_pure" %}
+            <p class="muted">純隨機測驗</p>
+        {% elif session_mode == "random" %}
             <p class="muted">隨機測驗</p>
         {% elif session_mode == "mixed" %}
             <p class="muted">混合章節</p>

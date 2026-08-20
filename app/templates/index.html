@@ -240,6 +240,7 @@
         <a class="button-link" href="/review-stats">查看複習統計</a>
         <a class="button-link" href="/mixed-quiz-setup">混合章節測驗</a>
         <a class="button-link" href="/random-quiz-setup">隨機測驗</a>
+        <a class="button-link" href="/expression-quiz-setup">片語挖空測驗</a>
     </header>
 
     {% if error == "word_not_found" %}
@@ -297,6 +298,8 @@
                     </form>
                     <a class="button-link" href="/export-words.csv">匯出單字 CSV</a>
                     <a class="button-link" href="/library">前往單字庫</a>
+                    <a class="button-link" href="/expressions">片語庫</a>
+                    <a class="button-link" href="/expressions/new">新增片語 / 搭配</a>
                     <a class="button-link" href="/review-sessions">查看複習紀錄</a>
                     <a class="button-link" href="/review-stats">查看複習統計</a>
                 </div>
@@ -516,6 +519,9 @@
 
                     <button type="submit" {% if not chapters %}disabled{% endif %}>開始測驗</button>
                 </form>
+                <div class="inline-actions">
+                    <a class="button-link" href="/expression-quiz-setup">片語挖空測驗</a>
+                </div>
             </div>
         </details>
     </section>
